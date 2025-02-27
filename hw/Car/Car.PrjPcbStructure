@@ -1,2 +1,3 @@
-Record=TopLevelDocument|FileName=Car1.SchDoc|SheetNumber=1
-Record=NoMainPathDocument|SourceDocument=Car1.SchDoc|FileName=Car2.SchDoc|SheetNumber=2
+Record=TopLevelDocument|FileName=Car1.SchDoc|SheetNumber=2
+Record=NoMainPathDocument|SourceDocument=Car1.SchDoc|FileName=Car2.SchDoc|SheetNumber=3
+Record=NoMainPathDocument|SourceDocument=Car1.SchDoc|FileName=Car3.SchDoc|SheetNumber=1
