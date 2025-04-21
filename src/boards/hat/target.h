@@ -38,22 +38,22 @@
 #define IMU_INT_PIO PA0_PIO
 
 /* LEDs  */
-#define LED_ERROR_PIO PA20_PIO
-#define LED_STATUS_PIO PA23_PIO
+#define LED_ERROR_PIO PA27_PIO //PA20_PIO
+#define LED_STATUS_PIO PA26_PIO //PA23_PIO
 
 /* General  */
 #define APPENDAGE_PIO PA1_PIO
 #define SERVO_PWM_PIO PA2_PIO
 
 /* Button  */
-#define BUTTON_PIO PA16_PIO
+#define BUTTON_PIO PA2_PIO // SLEEP
 
 /* Radio  */
-#define RADIO_CS_PIO PA10_PIO
-#define RADIO_CE_PIO PA9_PIO
-#define RADIO_IRQ_PIO PA15_PIO
+#define RADIO_CS_PIO PA11_PIO
+#define RADIO_CE_PIO PA10_PIO
+#define RADIO_IRQ_PIO PA9_PIO
 
 /* LED tape  */
-#define LEDTAPE_PIO PA16_PIO
+#define LEDTAPE_PIO PA8_PIO
 
 #endif /* TARGET_H  */
