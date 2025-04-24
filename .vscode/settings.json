@@ -3,6 +3,15 @@
     "makeNumJobs": "2",
     "files.associations": {
         "pacer.h": "c",
-        "target.h": "c"
+        "target.h": "c",
+        "panic.h": "c",
+        "usb_serial.h": "c",
+        "usb_cdc.h": "c",
+        "usb.h": "c",
+        "ring.h": "c",
+        "udp.h": "c",
+        "usb_std.h": "c",
+        "pwm.h": "c",
+        "pio.h": "c"
     }
 }
