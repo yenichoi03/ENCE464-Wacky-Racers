@@ -10,6 +10,7 @@
 #include "usb_serial.h"
 #include "adxl345.h"
 #include "panic.h"
+#include "mcu.h"
 
 /*
  * NOTE: you must define ADXL345_ADDRESS in target.h for this to compile.
@@ -32,6 +33,8 @@ static twi_cfg_t adxl345_twi_cfg =
 int
 main (void)
 {
+    mcu_jtag_disable ();
+    
     twi_t adxl345_twi;
     adxl345_t *adxl345;
     int ticks = 0;

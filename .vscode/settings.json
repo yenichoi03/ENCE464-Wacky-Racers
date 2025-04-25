@@ -3,6 +3,13 @@
     "makeNumJobs": "2",
     "files.associations": {
         "pacer.h": "c",
-        "target.h": "c"
-    }
+        "target.h": "c",
+        "cpu.h": "c",
+        "sysclock.h": "c",
+        "mcu.h": "c",
+        "pio.h": "c"
+    },
+    "C_Cpp.errorSquiggles": "disabled",
+    "clangd.enable": false,
+    "makefile.configureOnOpen": false
 }
