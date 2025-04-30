@@ -1,5 +1,5 @@
 PERIPHERALS = pwm pit
-DRIVERS = panic
+DRIVERS = panic usb_serial pacer
 SRC = racer.c motor.c
 
 # Use low level of optimisation to simplify debugging

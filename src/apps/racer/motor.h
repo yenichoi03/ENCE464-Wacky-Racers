@@ -18,11 +18,11 @@ typedef enum H_bridge {
 } H_bridge_enable;
 
 
-void init_motors();
+void init_motors(void);
 void set_H_bridge_enable(H_bridge_enable H_bridge_set_enable);
 
 void left_motor_control(int speed);
 
-void right_motor_control(void);
+void right_motor_control(int speed);
 
 #endif

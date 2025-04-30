@@ -81,7 +81,7 @@ static const pwm_cfg_t right_pwm2_cfg =
 
 
 
-void init_motors()
+void init_motors(void)
 {
     left_pwm1 = pwm_init (&left_pwm1_cfg);
     if (! left_pwm1)
@@ -140,7 +140,24 @@ void left_motor_control (int speed)
     
 }
 
-void right_motor_control (void)
+void right_motor_control (int speed)
 {
-    pwm_duty_ppt_set (right_pwm1, 100);
+    int other = 0;
+
+    switch (right_motor_decay) {
+        case SLOW:
+            other = 0;
+            break;
+        case FAST:
+        other = 1000;
+            break;
+            
+    }
+    if (speed >= 0) {
+        pwm_duty_ppt_set (right_pwm1, speed);
+        pwm_duty_ppt_set (right_pwm2, other);
+    } else  {
+        pwm_duty_ppt_set (right_pwm1, other);
+        pwm_duty_ppt_set (right_pwm2, (-1 * speed));
+    }
 }
