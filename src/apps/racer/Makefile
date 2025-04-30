@@ -1,6 +1,6 @@
-PERIPHERALS = pit
-DRIVERS =
-SRC = racer.c
+PERIPHERALS = pwm pit
+DRIVERS = panic
+SRC = racer.c motor.c
 
 # Use low level of optimisation to simplify debugging
 OPT = -O1
