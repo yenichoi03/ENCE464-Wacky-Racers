@@ -45,6 +45,8 @@ main (void)
         panic(LED_ERROR_PIO, 3);
     }
 
+    
+    pio_config_set (BUMPER_PIO, PIO_INPUT);
     pio_config_set (LED_STATUS_PIO, PIO_OUTPUT_HIGH);
     pio_config_set (LED_ERROR_PIO, PIO_OUTPUT_HIGH);
 
@@ -91,7 +93,7 @@ main (void)
         // left_motor_control(800);
         delay_ms(100);
         // pio_output_toggle (LED_INFO_PIO);
-        pio_output_toggle (LED_STATUS_PIO);
+        // pio_output_toggle (LED_STATUS_PIO);
         // delay_ms(500);
         // pio_output_toggle (LED_INFO_PIO);
         // pio_output_toggle (LED_STATUS_PIO);
@@ -102,6 +104,15 @@ main (void)
         // delay_ms(500);
         // pio_output_toggle (LED_INFO_PIO);
         // pio_output_toggle (LED_STATUS_PIO);
+        if (pio_input_get(BUMPER_PIO) == 0) {
+
+            pio_output_high (LED_ERROR_PIO);
+            
+
+        } else {
+            pio_output_low(LED_ERROR_PIO);
+        }
+
     }
 
     return 0;
