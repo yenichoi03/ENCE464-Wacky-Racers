@@ -30,7 +30,7 @@ static twi_cfg_t adxl345_twi_cfg =
 };
 
 
-int
+int 
 main (void)
 {
     mcu_jtag_disable ();
@@ -85,7 +85,9 @@ main (void)
             int16_t accel[3];
             if (adxl345_accel_read (adxl345, accel))
             {
-                printf ("x: %5d  y: %5d  z: %5d\n", accel[0], accel[1], accel[2]);
+                int16_t duty_cycle_right = (accel[0] / 2);
+                int16_t duty_cycle_left = (accel[1] / 2);
+                printf ("x: %5d  y: %5d  z: %5d  Duty Cycle R: %5d  Duty Cycle L: %5d\n", accel[0], accel[1], accel[2], duty_cycle_right, duty_cycle_left);
             }
             else
             {

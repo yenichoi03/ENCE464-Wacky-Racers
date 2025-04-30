@@ -1,5 +1,5 @@
-PERIPHERALS = pit sysclock
-DRIVERS = led 
+PERIPHERALS = pit sysclock 
+DRIVERS = led usb_serial
 SRC = hat.c
 
 # Use low level of optimisation to simplify debugging
