@@ -11,6 +11,8 @@
 #include "adxl345.h"
 #include "panic.h"
 #include "mcu.h"
+#include <math.h>
+#include <stdio.h>
 
 /*
  * NOTE: you must define ADXL345_ADDRESS in target.h for this to compile.
@@ -21,6 +23,13 @@
 
 #define PACER_RATE 20
 #define ACCEL_POLL_RATE 1
+#define MAX_ACC 255
+#define MAX_DUTY 100
+
+typedef struct {
+    float left;
+    float right;
+} Motor;
 
 static twi_cfg_t adxl345_twi_cfg =
 {
@@ -29,6 +38,34 @@ static twi_cfg_t adxl345_twi_cfg =
     .slave_addr = 0
 };
 
+float clamp(float val, float min, float max)
+{
+    if (val < min) return min;
+    if (val > max) return max;
+    return val;
+}
+
+
+Motor calculate_duties(int acc_x, int acc_y) {
+    float norm_x = clamp((float)acc_x / MAX_ACC, -1.0f, 1.0f);
+    float norm_y = clamp((float)acc_y / MAX_ACC, -1.0f, 1.0f);
+
+    // Conversion to polar coordinates
+    float r = sqrtf((norm_x * norm_x) + (norm_y * norm_y));
+    r = clamp(r, 0.0f, 1.0f);
+    float theta = atan2f(norm_y, norm_x);
+
+    
+    float left = r * sinf(theta) + r * cosf(theta);
+    float right = r * sinf(theta) - r * cosf(theta);
+    left = clamp(left, -1.0f, 1.0f);
+    right = clamp(right, -1.0f, 1.0f);
+
+    Motor result;
+    result.left = (int)(left * MAX_DUTY);
+    result.right = (int)(right * MAX_DUTY);
+    return result;
+}
 
 int 
 main (void)
@@ -85,9 +122,8 @@ main (void)
             int16_t accel[3];
             if (adxl345_accel_read (adxl345, accel))
             {
-                int16_t duty_cycle_right = (accel[0] / 2);
-                int16_t duty_cycle_left = (accel[1] / 2);
-                printf ("x: %5d  y: %5d  z: %5d  Duty Cycle R: %5d  Duty Cycle L: %5d\n", accel[0], accel[1], accel[2], duty_cycle_right, duty_cycle_left);
+                Motor duty = calculate_duties(accel[0], accel[1]);
+                printf ("x: %5d  y: %5d  z: %5d  Duty R: %.2f  Duty L: %.2f\n", accel[0], accel[0], accel[2], duty.left, duty.right);
             }
             else
             {
