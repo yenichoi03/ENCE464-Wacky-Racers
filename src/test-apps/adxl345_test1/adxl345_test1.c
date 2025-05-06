@@ -58,12 +58,12 @@ Motor calculate_duties(int acc_x, int acc_y) {
     
     float left = r * sinf(theta) + r * cosf(theta);
     float right = r * sinf(theta) - r * cosf(theta);
-    left = clamp(left, -1.0f, 1.0f);
-    right = clamp(right, -1.0f, 1.0f);
+    left = clamp(left * MAX_DUTY, -100.0f, 100.0f);
+    right = clamp(right * MAX_DUTY, -100.0f, 100.0f);
 
     Motor result;
-    result.left = (int)(left * MAX_DUTY);
-    result.right = (int)(right * MAX_DUTY);
+    result.left = (int)(left);
+    result.right = (int)(right);
     return result;
 }
 
@@ -123,7 +123,7 @@ main (void)
             if (adxl345_accel_read (adxl345, accel))
             {
                 Motor duty = calculate_duties(accel[0], accel[1]);
-                printf ("x: %5d  y: %5d  z: %5d  Duty R: %.2f  Duty L: %.2f\n", accel[0], accel[0], accel[2], duty.left, duty.right);
+                printf ("x: %5d  y: %5d  z: %5d  Duty L: %.2f  Duty R: %.1f\n", accel[0], accel[0], accel[2], duty.left, duty.right);
             }
             else
             {
