@@ -1,5 +1,5 @@
 PERIPHERALS = pit sysclock 
-DRIVERS = led usb_serial
+DRIVERS = led pacer usb_serial adxl345 panic
 SRC = hat.c
 
 # Use low level of optimisation to simplify debugging

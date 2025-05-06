@@ -7,7 +7,8 @@
         "cpu.h": "c",
         "sysclock.h": "c",
         "mcu.h": "c",
-        "pio.h": "c"
+        "pio.h": "c",
+        "usb_serial.h": "c"
     },
     "C_Cpp.errorSquiggles": "disabled",
     "clangd.enable": false,

@@ -10,6 +10,7 @@
 #include "usb_serial.h"
 #include "adxl345.h"
 #include "panic.h"
+
 #include "mcu.h"
 #include <math.h>
 #include <stdio.h>
@@ -46,7 +47,7 @@ float clamp(float val, float min, float max)
 }
 
 
-Motor calculate_duties(int acc_x, int acc_y) {
+Motor accl_calculate_duty_cyles(int acc_x, int acc_y) {
     float norm_x = clamp((float)acc_x / MAX_ACC, -1.0f, 1.0f);
     float norm_y = clamp((float)acc_y / MAX_ACC, -1.0f, 1.0f);
 
@@ -122,7 +123,7 @@ main (void)
             int16_t accel[3];
             if (adxl345_accel_read (adxl345, accel))
             {
-                Motor duty = calculate_duties(accel[0], accel[1]);
+                Motor duty = accl_calculate_duty_cyles(accel[0], accel[1]);
                 printf ("x: %5d  y: %5d  z: %5d  Duty L: %.2f  Duty R: %.1f\n", accel[0], accel[0], accel[2], duty.left, duty.right);
             }
             else
