@@ -12,6 +12,8 @@
         "udp.h": "c",
         "usb_std.h": "c",
         "pwm.h": "c",
-        "pio.h": "c"
+        "pio.h": "c",
+        "delay.h": "c",
+        "mat91lib.h": "c"
     }
 }
