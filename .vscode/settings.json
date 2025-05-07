@@ -8,7 +8,9 @@
         "sysclock.h": "c",
         "mcu.h": "c",
         "pio.h": "c",
-        "usb_serial.h": "c"
+        "usb_serial.h": "c",
+        "adxl345.h": "c",
+        "pwm.h": "c"
     },
     "C_Cpp.errorSquiggles": "disabled",
     "clangd.enable": false,

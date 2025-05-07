@@ -10,9 +10,10 @@
 #include "panic.h"
 
 int melody[5] = {415.305, 311.127, 207.652, 233.082, 100e3};
- 
- // note durations: 4 = quarter note, 8 = eighth note, etc.:
 int noteDurations[5] = {4, 4, 4, 1, 4};
+
+ // note durations: 4 = quarter note, 8 = eighth note, etc.:
+
  
 
 #define PWM1_PIO PA1_PIO

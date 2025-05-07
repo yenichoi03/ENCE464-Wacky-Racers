@@ -11,6 +11,7 @@
 #include "panic.h"
 
 #define PACER_RATE 2
+#define V_CHECK_ADC_THRESHOLD 2465
 
 static const adc_cfg_t adc_cfg =
 {
@@ -27,6 +28,7 @@ int main (void)
     int count = 0;
 
     pio_config_set (LED_STATUS_PIO, PIO_OUTPUT_HIGH);
+    pio_config_set (LED_ERROR_PIO, PIO_OUTPUT_HIGH);
 
     // Redirect stdio to USB serial
     usb_serial_stdio_init ();
@@ -44,6 +46,11 @@ int main (void)
 
         adc_read (adc, data, sizeof (data));
         printf ("%3d: %d\n", count++, data[0]);
+        if (data[0] < V_CHECK_ADC_THRESHOLD){
+            pio_output_toggle (LED_ERROR_PIO);
+        } else {
+            pio_output_high (LED_ERROR_PIO);
+        }
         pio_output_toggle (LED_STATUS_PIO);
     }
 }

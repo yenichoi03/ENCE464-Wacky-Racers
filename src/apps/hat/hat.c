@@ -1,6 +1,7 @@
 #include <pio.h>
 #include <stdio.h>
 #include <math.h>
+#include <string.h>
 
 #include "target.h"
 #include "mcu.h"
@@ -13,16 +14,31 @@
 #include "pacer.h"
 #include "panic.h"
 
-#define PACER_HZ 20
+#include "adc.h"
+
+#include "nrf24.h"
+#include "spi.h"
+
+#include "pwm.h"
 
 /*******************************************
- *      Accelerometer Section
+ *      Constants & Structures
  *******************************************/
+/* PACER */ 
+#define PACER_HZ 20
 
+/* VOLTAGE CHECK */ 
+#define V_CHECK_ADC_THRESHOLD 2465
+
+/* RADIO */
+#define RADIO_CHANNEL 3
+#define RADIO_ADDRESS 0x0123456889LL
+#define RADIO_PAYLOAD_SIZE 32
+
+/* ACCELEROMETER */ 
 #define ACCL_UPDATE_HZ 5
 #define MAX_ACC 255
 #define MAX_DUTY 100
-
 #define X_SCALER 1
 #define Y_SCALER 1
 
@@ -30,6 +46,54 @@ typedef struct {
     int left;
     int right;
 } Motor;
+
+/*******************************************
+ *      Buzzer Section
+ *******************************************/
+
+int melody[5] = {415.305, 311.127, 207.652, 233.082, 100e3};
+int noteDurations[5] = {4, 4, 4, 1, 4};
+
+#define PWM_FREQ_HZ 100e3
+
+static const pwm_cfg_t pwm1_cfg =
+{
+    .pio = BUZZER_PWM_PIO,
+    .period = PWM_PERIOD_DIVISOR (PWM_FREQ_HZ),
+    .duty = PWM_DUTY_DIVISOR (PWM_FREQ_HZ, 50),
+    .align = PWM_ALIGN_LEFT,
+    .polarity = PWM_POLARITY_HIGH,
+    .stop_state = PIO_OUTPUT_LOW
+};
+
+void buzzer_play(pwm_t pwm)
+{
+    for (int thisNote = 0; thisNote < 5; thisNote++) {
+        // to calculate the note duration, take one second divided by the
+        // note type. quarter note = 1000 / 4, eighth note = 1000/8, etc.
+        int noteDuration = 1000/noteDurations[thisNote];
+        pwm_frequency_set(pwm, melody[thisNote]);
+        delay_ms(noteDuration);
+        int pauseBetweenNotes = noteDuration + 50; // delay between pulse
+        delay_ms(pauseBetweenNotes);
+    }
+}
+
+/*******************************************
+ *      Voltage Check Section
+ *******************************************/
+
+static const adc_cfg_t adc_cfg =
+{
+    .bits = 12,
+    .channels = BIT(ADC_CHANNEL_1),
+    .trigger = ADC_TRIGGER_SW,
+    .clock_speed_kHz = 1000
+};
+
+/*******************************************
+ *      Accelerometer Section
+ *******************************************/
 
 static twi_cfg_t adxl345_twi_cfg = {
     .channel = TWI_CHANNEL_0,
@@ -65,8 +129,11 @@ Motor accl_calculate_duty_cyles(int acc_x, int acc_y)
     return result;
 }
 
-int main(void)
-{
+/*******************************************
+ *      Radio Section
+ *******************************************/
+
+void initialiseHat(void) {
     /* Initialise JTAG */
     mcu_jtag_disable();
 
@@ -78,6 +145,53 @@ int main(void)
     pio_output_set (LED_ERROR_PIO, ! LED_ACTIVE);
     pio_config_set (LED_STATUS_PIO, PIO_OUTPUT_LOW);
     pio_output_set (LED_STATUS_PIO, ! LED_ACTIVE);
+}
+
+int main(void)
+{
+    initialiseHat();
+
+    /* Initialise buzzer */
+    pwm_t pwm1;
+    pwm1 = pwm_init (&pwm1_cfg);
+    if (! pwm1)
+        panic (LED_ERROR_PIO, 1);
+    pwm_channels_start (pwm_channel_mask (pwm1));
+    
+
+    /* Initialise radio */
+    pio_config_set (RADIO_POWER_ENABLE_PIO, PIO_OUTPUT_HIGH);
+    spi_cfg_t spi_cfg =
+        {
+            .channel = 0,
+            .clock_speed_kHz = 1000,
+            .cs = RADIO_CS_PIO,
+            .mode = SPI_MODE_0,
+            .cs_mode = SPI_CS_MODE_FRAME,
+            .bits = 8
+        };
+    nrf24_cfg_t nrf24_cfg =
+        {
+            .channel = RADIO_CHANNEL,
+            .address = RADIO_ADDRESS,
+            .payload_size = RADIO_PAYLOAD_SIZE,
+            .ce_pio = RADIO_CE_PIO,
+            // If the IRQ pin is not connected, use a value of 0.
+            // .irq_pio = 0,
+            .irq_pio = RADIO_IRQ_PIO,
+            .spi = spi_cfg,
+        };
+
+    nrf24_t *nrf;
+    nrf = nrf24_init (&nrf24_cfg);
+    if (! nrf)
+        panic (LED_ERROR_PIO, 2);
+
+    /* Initialise voltage check */
+    adc_t adc;
+    adc = adc_init(&adc_cfg);
+    if (! adc)
+        panic(LED_ERROR_PIO, 3);
     
     /* Initialise accelerometer */
     twi_t adxl345_twi;
@@ -95,6 +209,9 @@ int main(void)
     int ticks = 0;
     int count = 0;
     pacer_init(PACER_HZ);
+    
+    char bufferRx[RADIO_PAYLOAD_SIZE + 1];
+    char bufferTx[RADIO_PAYLOAD_SIZE + 1];
 
     /* MAIN LOOP*/
     while(1)
@@ -105,22 +222,52 @@ int main(void)
         if (ticks < PACER_HZ / ACCL_UPDATE_HZ)
             continue;
         ticks = 0;
-        
-        /* LED Task*/
-        pio_output_toggle(LED_STATUS_PIO);
 
-        /* Accelerometer Task */
+        /* Accelerometer & Radio Transmit Task */
         if (! adxl345_is_ready(adxl345)) {
             count++;
             printf ("Waiting for accelerometer to be ready... %d\n", count);
         } else {
             int16_t accel[3];
+            
             if (adxl345_accel_read(adxl345, accel))  {
                 Motor duty = accl_calculate_duty_cyles(accel[0], accel[1]);
                 printf("x: %4d  y: %4d  z: %4d  |  Duty L: %4d%%  Duty R: %4d%%\n", accel[0], accel[1], accel[2], duty.left, duty.right);
+                snprintf(bufferTx, sizeof(bufferTx), "%4d %4d\n", duty.left, duty.right);
+
             } else {
-                printf("ERROR: failed to read acceleration\n");
+                printf("ERROR: failed to read acceleration and transmit to radio\n");
             }
         }
+
+        nrf24_write(nrf, bufferTx, RADIO_PAYLOAD_SIZE);
+
+        /* Radio Task Reciever & Buzzer Task*/
+        uint8_t bytes;
+
+        bytes = nrf24_read (nrf, bufferRx, RADIO_PAYLOAD_SIZE);
+        if (bytes != 0)
+        {
+            bufferRx[bytes] = 0;
+            printf ("Recieved: %s\n", bufferRx);
+            pio_output_toggle (LED_STATUS_PIO);
+            if (strcmp((char*) bufferRx, "T\r\n") == 0)
+            {
+                printf("Response: Bumper Hit!\n");
+                buzzer_play(pwm1);
+            }
+        }
+
+        /* Voltage Check Task */
+        uint16_t data[1];
+        adc_read(adc, data, sizeof (data));
+        if (data[0] < V_CHECK_ADC_THRESHOLD){
+            pio_output_toggle (LED_ERROR_PIO);
+        } else {
+            pio_output_high (LED_ERROR_PIO);
+        }
+
+        /* LED Task*/
+        pio_output_toggle(LED_STATUS_PIO);
     }
 }

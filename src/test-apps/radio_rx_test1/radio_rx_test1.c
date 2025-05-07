@@ -9,7 +9,7 @@
 #include "delay.h"
 #include "panic.h"
 
-#define RADIO_CHANNEL 4
+#define RADIO_CHANNEL 5
 #define RADIO_ADDRESS 0x0123456789LL
 #define RADIO_PAYLOAD_SIZE 32
 
