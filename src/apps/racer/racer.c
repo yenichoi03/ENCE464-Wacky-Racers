@@ -22,20 +22,47 @@
 //void init_board():
     
 #define DELAY_MS 10
-#define RADIO_CHANNEL 3
+#define RADIO_CHANNEL_1 1
+#define RADIO_CHANNEL_2 2
+#define RADIO_CHANNEL_3 3
+#define RADIO_CHANNEL_4 4
+//delete later
 #define RADIO_ADDRESS 0x0123456889LL
+
+
 // #define RADIO_CHANNEL 5
 // #define RADIO_ADDRESS 0x0123456789LL
 #define RADIO_PAYLOAD_SIZE 32
-#define V_CHECK_ADC_THRESHOLD 2465
+//#define V_CHECK_ADC_THRESHOLD 2465
+#define V_CHECK_ADC_THRESHOLD 2500
 
-static const adc_cfg_t adc_cfg =
-{
-    .bits = 12,
-    .channels = BIT(ADC_CHANNEL_1),
-    .trigger = ADC_TRIGGER_SW,
-    .clock_speed_kHz = 1000
-};
+
+
+//radio channels
+
+// typedef enum radio_channels {
+//     set_radio_channel_1 = RADIO_CHANNEL_1,
+//     set_radio_channel_2 = RADIO_CHANNEL_2,
+//     set_radio_channel_3 = RADIO_CHANNEL_3,
+//     set_radio_channel_4 = RADIO_CHANNEL_4
+// } radio_channel;
+
+
+
+// static const adc_cfg_t adc_cfg =
+// {
+//     .bits = 12,
+//     .channels = BIT(ADC_CHANNEL_1),
+//     .trigger = ADC_TRIGGER_SW,
+//     .clock_speed_kHz = 1000
+// };
+
+// static int power_insuffisient_flag = 0;
+// static int previous_power_state = 1;
+
+// //bumper sensor flag
+// static int bumper_flag = 0;
+
 
 void initialise_racer(void)
 {
@@ -55,6 +82,48 @@ void initialise_racer(void)
 
     set_H_bridge_enable(ENABLE);
     pio_config_set (RADIO_POWER_ENABLE_PIO, PIO_OUTPUT_HIGH);
+
+    //set radio channel select switches to input
+    pio_config_set (RADIO_CHANNEL_SWITCH_1, PIO_PULLUP);
+    pio_config_set (RADIO_CHANNEL_SWITCH_1, PIO_PULLUP);
+
+}
+
+
+
+void dissable_high_power_draw(void){
+    
+    //when below 5V (2500 on adc)
+
+    //dissable H-Bridge
+    pio_config_set (H_BRIDGE_ENABLE, PIO_OUTPUT_HIGH);
+
+    // dissable the radio
+    pio_config_set(RADIO_CE_PIO, PIO_OUTPUT_LOW);
+
+    //dissable the radio power
+    pio_config_set (RADIO_POWER_ENABLE_PIO, PIO_OUTPUT_LOW);
+
+    // disable the dasterdly
+    //pio_config_set(LED_INFO_PIO, PIO_OUTPUT_HIGH);
+}
+
+void enable_high_power_draw(void){
+    
+    //when below 5V (2500 on adc)
+
+    //dissable H-Bridge
+    pio_config_set (H_BRIDGE_ENABLE, PIO_OUTPUT_LOW);
+
+    // dissable the radio
+    pio_config_set(RADIO_CE_PIO, PIO_OUTPUT_HIGH);
+
+    //dissable the radio power
+    pio_config_set (RADIO_POWER_ENABLE_PIO, PIO_OUTPUT_HIGH);
+
+}
+
+int get_radio_channel(void) {
 
 }
 
@@ -109,17 +178,26 @@ main (void)
 {
     initialise_racer();
 
-    // Can this be moved to init?
-    if (usb_serial_stdio_init () < 0) {
-        panic(LED_ERROR_PIO, 3);
-    }
+    // //initialise adc
+    // adc_t adc;
+
+    // adc = adc_init (&adc_cfg);
+    // if (! adc)
+    //     panic (LED_ERROR_PIO, 1);
+
+    // // Can this be moved to init?
+    // if (usb_serial_stdio_init () < 0) {
+    //     panic(LED_ERROR_PIO, 3);
+    // }
     
     // Voltage Check
-    adc_t adc;
-    adc = adc_init(&adc_cfg);
-    if (! adc)
-        panic(LED_ERROR_PIO, 3);
+    // adc_t adc;
+    // adc = adc_init(&adc_cfg);
+    // if (! adc)
+    //     panic(LED_ERROR_PIO, 3);
 
+    
+    // radio_channel channel = set_radio_channel_1;
 
     // Radio
     spi_cfg_t spi_cfg =
@@ -133,7 +211,7 @@ main (void)
     };
     nrf24_cfg_t nrf24_cfg =
         {
-            .channel = RADIO_CHANNEL,
+            .channel = RADIO_CHANNEL_1,
             .address = RADIO_ADDRESS,
             .payload_size = RADIO_PAYLOAD_SIZE,
             .ce_pio = RADIO_CE_PIO,
@@ -151,10 +229,37 @@ main (void)
 
     while (1)
     {
+        uint16_t data[1];
 
         char rx_buffer[RADIO_PAYLOAD_SIZE + 1];
         char tx_buffer[RADIO_PAYLOAD_SIZE + 1];
         uint8_t rx_bytes;
+
+        // //checks that there is sufficient battery voltage (>= 5V)
+        // adc_read (adc, data, sizeof (data));
+        // if (data[0] <= V_CHECK_ADC_THRESHOLD) {
+        //     power_insuffisient_flag = 1;
+        //     printf("LOW POWER %d", power_insuffisient_flag);
+        //     if (previous_power_state == 1) {
+        //         previous_power_state = 0;
+        //         dissable_high_power_draw();
+        //     }    
+        // } else {
+        //     power_insuffisient_flag = 0;
+        //     if (previous_power_state == 0) {
+        //         previous_power_state = 1;
+        //         enable_high_power_draw();
+        //     }
+        // }
+
+        // // blink LED 
+        // if (((power_insuffisient_flag) || (bumper_flag)) ){
+        //     // Init LED pins
+        //     pio_output_low (LED_STATUS_PIO);
+        //     pio_output_low(LED_INFO_PIO);
+        //     // delay_ms(200);
+        //     pio_output_toggle (LED_ERROR_PIO);
+        // }
 
         rx_bytes = nrf24_read (nrf, rx_buffer, RADIO_PAYLOAD_SIZE);
         if (rx_bytes != 0)
@@ -169,30 +274,33 @@ main (void)
         }
 
 
+        
         if (pio_input_get(BUMPER_PIO) == 0) {
-            pio_output_high (LED_ERROR_PIO);
+            //pio_output_high (LED_ERROR_PIO);
+            //bumper_flag = 1;
             snprintf (tx_buffer, sizeof (tx_buffer), "T\r\n");
         } else {
-            pio_output_low(LED_ERROR_PIO);
+            // pio_output_low(LED_ERROR_PIO);
+            //bumper_flag = 0;
             snprintf (tx_buffer, sizeof (tx_buffer), "F\r\n");
         }
 
         if (! nrf24_write (nrf, tx_buffer, RADIO_PAYLOAD_SIZE)) {
-            pio_output_set (LED_ERROR_PIO, 0);
+            pio_output_set (LED_INFO_PIO, 0);
         }
         else {
-            pio_output_set (LED_ERROR_PIO, 1);
+            pio_output_set (LED_INFO_PIO, 1);
         }
 
 
-        uint16_t data[1];
-        adc_read(adc, data, sizeof (data));
-        if (data[0] < V_CHECK_ADC_THRESHOLD){
-            pio_output_toggle (LED_ERROR_PIO);
-        } else {
-            pio_output_high (LED_ERROR_PIO);
-        }
-        // delay_ms(100);
+        // uint16_t data[1];
+        // adc_read(adc, data, sizeof (data));
+        // if (data[0] < V_CHECK_ADC_THRESHOLD){
+        //     pio_output_toggle (LED_ERROR_PIO);
+        // } else {
+        //     pio_output_high (LED_ERROR_PIO);
+        // }
+        // // delay_ms(100);
 
     }
 

@@ -43,6 +43,9 @@
 
 /* Button  */
 #define BUTTON_PIO PA2_PIO
+#define RADIO_CHANNEL_SWITCH_1 PA21_PIO
+#define RADIO_CHANNEL_SWITCH_2 PA18_PIO
+
 
 /* H-bridges   */
 #define MOTOR_LEFT1_PWM_PIO PA7_PIO
