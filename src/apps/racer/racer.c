@@ -49,19 +49,19 @@
 
 
 
-// static const adc_cfg_t adc_cfg =
-// {
-//     .bits = 12,
-//     .channels = BIT(ADC_CHANNEL_1),
-//     .trigger = ADC_TRIGGER_SW,
-//     .clock_speed_kHz = 1000
-// };
+static const adc_cfg_t adc_cfg =
+{
+    .bits = 12,
+    .channels = BIT(ADC_CHANNEL_1),
+    .trigger = ADC_TRIGGER_SW,
+    .clock_speed_kHz = 1000
+};
 
-// static int power_insuffisient_flag = 0;
-// static int previous_power_state = 1;
+static int power_insuffisient_flag = 0;
+static int previous_power_state = 1;
 
 // //bumper sensor flag
-// static int bumper_flag = 0;
+static int bumper_flag = 0;
 
 
 void initialise_racer(void)
@@ -96,7 +96,7 @@ void dissable_high_power_draw(void){
     //when below 5V (2500 on adc)
 
     //dissable H-Bridge
-    pio_config_set (H_BRIDGE_ENABLE, PIO_OUTPUT_HIGH);
+    pio_config_set (H_BRIDGE_ENABLE, PIO_OUTPUT_LOW);
 
     // dissable the radio
     pio_config_set(RADIO_CE_PIO, PIO_OUTPUT_LOW);
@@ -113,7 +113,7 @@ void enable_high_power_draw(void){
     //when below 5V (2500 on adc)
 
     //dissable H-Bridge
-    pio_config_set (H_BRIDGE_ENABLE, PIO_OUTPUT_LOW);
+    pio_config_set (H_BRIDGE_ENABLE, PIO_OUTPUT_HIGH);
 
     // dissable the radio
     pio_config_set(RADIO_CE_PIO, PIO_OUTPUT_HIGH);
@@ -124,7 +124,8 @@ void enable_high_power_draw(void){
 }
 
 int get_radio_channel(void) {
-
+    pio_config_set(RADIO_CE_PIO, PIO_OUTPUT_HIGH);
+    return 1;
 }
 
 
@@ -178,17 +179,17 @@ main (void)
 {
     initialise_racer();
 
-    // //initialise adc
-    // adc_t adc;
+    //initialise adc
+    adc_t adc;
 
-    // adc = adc_init (&adc_cfg);
-    // if (! adc)
-    //     panic (LED_ERROR_PIO, 1);
+    adc = adc_init (&adc_cfg);
+    if (! adc)
+        panic (LED_ERROR_PIO, 1);
 
-    // // Can this be moved to init?
-    // if (usb_serial_stdio_init () < 0) {
-    //     panic(LED_ERROR_PIO, 3);
-    // }
+    // Can this be moved to init?
+    if (usb_serial_stdio_init () < 0) {
+        panic(LED_ERROR_PIO, 3);
+    }
     
     // Voltage Check
     // adc_t adc;
@@ -235,31 +236,33 @@ main (void)
         char tx_buffer[RADIO_PAYLOAD_SIZE + 1];
         uint8_t rx_bytes;
 
-        // //checks that there is sufficient battery voltage (>= 5V)
-        // adc_read (adc, data, sizeof (data));
-        // if (data[0] <= V_CHECK_ADC_THRESHOLD) {
-        //     power_insuffisient_flag = 1;
-        //     printf("LOW POWER %d", power_insuffisient_flag);
-        //     if (previous_power_state == 1) {
-        //         previous_power_state = 0;
-        //         dissable_high_power_draw();
-        //     }    
-        // } else {
-        //     power_insuffisient_flag = 0;
-        //     if (previous_power_state == 0) {
-        //         previous_power_state = 1;
-        //         enable_high_power_draw();
-        //     }
-        // }
+        //checks that there is sufficient battery voltage (>= 5V)
+        adc_read (adc, data, sizeof (data));
+        if (data[0] <= V_CHECK_ADC_THRESHOLD) {
+            power_insuffisient_flag = 1;
+            printf("LOW POWER %d", power_insuffisient_flag);
+            dissable_high_power_draw();
+            // if (previous_power_state == 1) {
+            //     previous_power_state = 0;
+            //     dissable_high_power_draw();
+            // }    
+        } else {
+            power_insuffisient_flag = 0;
+            enable_high_power_draw();
+            // if (previous_power_state == 0) {
+            //     previous_power_state = 1;
+            //     enable_high_power_draw();
+            // }
+        }
 
-        // // blink LED 
-        // if (((power_insuffisient_flag) || (bumper_flag)) ){
-        //     // Init LED pins
-        //     pio_output_low (LED_STATUS_PIO);
-        //     pio_output_low(LED_INFO_PIO);
-        //     // delay_ms(200);
-        //     pio_output_toggle (LED_ERROR_PIO);
-        // }
+        // blink LED 
+        if (((power_insuffisient_flag) || (bumper_flag)) ){
+            // Init LED pins
+            pio_output_low (LED_STATUS_PIO);
+            pio_output_low(LED_INFO_PIO);
+            delay_ms(20);
+            pio_output_toggle (LED_ERROR_PIO);
+        }
 
         rx_bytes = nrf24_read (nrf, rx_buffer, RADIO_PAYLOAD_SIZE);
         if (rx_bytes != 0)
@@ -277,11 +280,11 @@ main (void)
         
         if (pio_input_get(BUMPER_PIO) == 0) {
             //pio_output_high (LED_ERROR_PIO);
-            //bumper_flag = 1;
+            bumper_flag = 1;
             snprintf (tx_buffer, sizeof (tx_buffer), "T\r\n");
         } else {
             // pio_output_low(LED_ERROR_PIO);
-            //bumper_flag = 0;
+            bumper_flag = 0;
             snprintf (tx_buffer, sizeof (tx_buffer), "F\r\n");
         }
 
