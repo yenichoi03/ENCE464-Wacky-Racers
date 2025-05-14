@@ -211,7 +211,7 @@ main (void)
     };
     nrf24_cfg_t nrf24_cfg =
         {
-            .channel = RADIO_CHANNEL_1,
+            .channel = 0,
             .address = RADIO_ADDRESS,
             .payload_size = RADIO_PAYLOAD_SIZE,
             .ce_pio = RADIO_CE_PIO,
