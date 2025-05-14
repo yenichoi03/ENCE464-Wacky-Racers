@@ -50,8 +50,6 @@ typedef struct {
     int right;
 } Motor;
 
-int ledCount = 0;
-
 /*******************************************
  *      Buzzer Section
  *******************************************/
@@ -134,45 +132,38 @@ Motor accl_calculate_duty_cyles(int acc_x, int acc_y)
     return result;
 }
 
+
 /*******************************************
  *      Radio Section
  *******************************************/
 
-void initialiseHat(void) {
-    /* Initialise JTAG */
-    mcu_jtag_disable();
-
-    /* Initialise USB */
-    usb_serial_stdio_init(); // Redirect stdio to USB serial
-
-    /* Initialise LEDs */
-    pio_config_set (LED_ERROR_PIO, PIO_OUTPUT_LOW);
-    pio_output_set (LED_ERROR_PIO, ! LED_ACTIVE);
-    pio_config_set (LED_STATUS_PIO, PIO_OUTPUT_LOW);
-    pio_output_set (LED_STATUS_PIO, ! LED_ACTIVE);
-}
-
-int check_radio_channel(void) {
-    int radio_channel = 0;
+int get_radio_channel(void) {
+    int radio_channel;
     
-    if (pio_input_get(RADIO_CHANNEL_1) == 1) {
+    if (pio_input_get(RADIO_CHANNEL_1)) {
         radio_channel = 1;
-    }
-    else if (pio_input_get(RADIO_CHANNEL_2) == 1)
-    {
+    } 
+    else if (pio_input_get(RADIO_CHANNEL_2)) {
         radio_channel = 2;
     }
-    else if (pio_input_get(RADIO_CHANNEL_3) == 1)
-    {
+    else if (pio_input_get(RADIO_CHANNEL_3)) {
         radio_channel = 3;
     }
-    else if (pio_input_get(RADIO_CHANNEL_4) == 1)
-    {
+    else if (pio_input_get(RADIO_CHANNEL_4)) {
         radio_channel = 4;
+    } else {
+        radio_channel = 0;
     }
     
     return radio_channel;
 }
+
+
+/*******************************************
+ *      LED Tape Section
+ *******************************************/
+
+int ledCount = 0;
 
 void enable_LED_tape(ledbuffer_t *leds) {
     
@@ -214,6 +205,29 @@ void enable_LED_tape(ledbuffer_t *leds) {
 }
 
 
+
+
+void initialiseHat(void) {
+    /* Initialise JTAG */
+    mcu_jtag_disable();
+
+    /* Initialise USB */
+    usb_serial_stdio_init(); // Redirect stdio to USB serial
+
+    /* Initialise LEDs */
+    pio_config_set (LED_ERROR_PIO, PIO_OUTPUT_LOW);
+    pio_output_set (LED_ERROR_PIO, ! LED_ACTIVE);
+    pio_config_set (LED_STATUS_PIO, PIO_OUTPUT_LOW);
+    pio_output_set (LED_STATUS_PIO, ! LED_ACTIVE);
+
+    /* Initialise Radio Channel Switches */
+    pio_config_set (RADIO_CHANNEL_1, PIO_INPUT);
+    pio_config_set (RADIO_CHANNEL_2, PIO_INPUT);
+    pio_config_set (RADIO_CHANNEL_3, PIO_INPUT);
+    pio_config_set (RADIO_CHANNEL_1, PIO_INPUT);
+}
+
+
 int main(void)
 {
     initialiseHat();
@@ -227,7 +241,7 @@ int main(void)
 
     /* Initialise radio */
     pio_config_set (RADIO_POWER_ENABLE_PIO, PIO_OUTPUT_HIGH);
-    int radio_channel = check_radio_channel();
+    int radio_channel = get_radio_channel();
     spi_cfg_t spi_cfg =
         {
             .channel = 0,
@@ -282,6 +296,7 @@ int main(void)
 
     /* Initialise LED Tape*/
     ledbuffer_t *leds = ledbuffer_init (LEDTAPE_PIO, NUM_LEDS);
+    int ledCount = 0;
 
     /* MAIN LOOP*/
     while(1)
@@ -294,6 +309,7 @@ int main(void)
         ticks = 0;
 
         /* Accelerometer & Radio Transmit Task */
+        printf ("Radio Channel: %d\n", radio_channel);
         if (! adxl345_is_ready(adxl345)) {
             count++;
             printf ("Waiting for accelerometer to be ready... %d\n", count);
@@ -302,7 +318,7 @@ int main(void)
             
             if (adxl345_accel_read(adxl345, accel))  {
                 Motor duty = accl_calculate_duty_cyles(accel[0], accel[1]);
-                printf("x: %4d  y: %4d  z: %4d  |  Duty L: %4d%%  Duty R: %4d%%\n", accel[0], accel[1], accel[2], duty.left, duty.right);
+                // printf("x: %4d  y: %4d |  Duty L: %4d%%  Duty R: %4d%%\n", accel[0], accel[1], duty.left, duty.right);
                 snprintf(bufferTx, sizeof(bufferTx), "%4d %4d\n", duty.left, duty.right);
 
             } else {
