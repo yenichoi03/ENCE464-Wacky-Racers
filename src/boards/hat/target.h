@@ -58,10 +58,15 @@
 #define RADIO_CE_PIO PA10_PIO
 #define RADIO_IRQ_PIO PA9_PIO
 
+#define RADIO_CHANNEL_1 PB0_PIO
+#define RADIO_CHANNEL_2 PB1_PIO
+#define RADIO_CHANNEL_3 PB2_PIO
+#define RADIO_CHANNEL_4 PB3_PIO
+
 /* LED tape  */
 #define LEDTAPE_PIO PA8_PIO
 
 /* Buzzer */
-#define BUZZER_PWM_PIO PA1_PIO
+#define BUZZER_PWM_PIO PA8_PIO
 
 #endif /* TARGET_H  */

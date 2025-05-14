@@ -9,6 +9,7 @@
 #include "sysclock.h"
 #include "usb_serial.h"
 #include "adxl345.h"
+#include "ledbuffer.h"
 
 #include "delay.h"
 #include "pacer.h"
@@ -31,21 +32,25 @@
 #define V_CHECK_ADC_THRESHOLD 2465
 
 /* RADIO */
-#define RADIO_CHANNEL 3
 #define RADIO_ADDRESS 0x0123456889LL
 #define RADIO_PAYLOAD_SIZE 32
 
 /* ACCELEROMETER */ 
-#define ACCL_UPDATE_HZ 5
+#define ACCL_UPDATE_HZ 10
 #define MAX_ACC 255
 #define MAX_DUTY 100
 #define X_SCALER 1
 #define Y_SCALER 1
 
+/* LED TAPE */
+#define NUM_LEDS 22
+
 typedef struct {
     int left;
     int right;
 } Motor;
+
+int ledCount = 0;
 
 /*******************************************
  *      Buzzer Section
@@ -147,6 +152,68 @@ void initialiseHat(void) {
     pio_output_set (LED_STATUS_PIO, ! LED_ACTIVE);
 }
 
+int check_radio_channel(void) {
+    int radio_channel = 0;
+    
+    if (pio_input_get(RADIO_CHANNEL_1) == 1) {
+        radio_channel = 1;
+    }
+    else if (pio_input_get(RADIO_CHANNEL_2) == 1)
+    {
+        radio_channel = 2;
+    }
+    else if (pio_input_get(RADIO_CHANNEL_3) == 1)
+    {
+        radio_channel = 3;
+    }
+    else if (pio_input_get(RADIO_CHANNEL_4) == 1)
+    {
+        radio_channel = 4;
+    }
+    
+    return radio_channel;
+}
+
+void enable_LED_tape(ledbuffer_t *leds) {
+    
+    if (ledCount++ == NUM_LEDS)
+    {
+        
+        // wait for a revolution
+        ledbuffer_clear(leds);
+
+        // ledbuffer_set(leds, 0, 0, 163, 238);
+        // ledbuffer_set(leds, 1, 126, 185, 0);
+        // ledbuffer_set(leds, 2, 241, 79, 33);
+        // ledbuffer_set(leds, 3, 254, 184, 0);
+
+        // ledbuffer_set(leds, 5, 0, 163, 238);
+        // ledbuffer_set(leds, 6, 126, 185, 0);
+        // ledbuffer_set(leds, 7, 241, 79, 33);
+        // ledbuffer_set(leds, 8, 254, 184, 0);
+
+        // ledbuffer_set(leds, 10, 0, 163, 238);
+        // ledbuffer_set(leds, 11, 126, 185, 0);
+        // ledbuffer_set(leds, 12, 241, 79, 33);
+        // ledbuffer_set(leds, 13, 254, 184, 0);
+
+        // ledbuffer_set(leds, 15, 0, 163, 238);
+        // ledbuffer_set(leds, 16, 126, 185, 0);
+        // ledbuffer_set(leds, 17, 241, 79, 33);
+        // ledbuffer_set(leds, 18, 254, 184, 0);
+
+        for (int i=0; i < NUM_LEDS; i++)
+        {
+            ledbuffer_set(leds, i, 10, 20, 0);
+        }
+    
+        ledCount = 0;
+    }
+    ledbuffer_write (leds);
+    ledbuffer_advance (leds, 1);
+}
+
+
 int main(void)
 {
     initialiseHat();
@@ -157,10 +224,10 @@ int main(void)
     if (! pwm1)
         panic (LED_ERROR_PIO, 1);
     pwm_channels_start (pwm_channel_mask (pwm1));
-    
 
     /* Initialise radio */
     pio_config_set (RADIO_POWER_ENABLE_PIO, PIO_OUTPUT_HIGH);
+    int radio_channel = check_radio_channel();
     spi_cfg_t spi_cfg =
         {
             .channel = 0,
@@ -172,7 +239,7 @@ int main(void)
         };
     nrf24_cfg_t nrf24_cfg =
         {
-            .channel = RADIO_CHANNEL,
+            .channel = radio_channel,
             .address = RADIO_ADDRESS,
             .payload_size = RADIO_PAYLOAD_SIZE,
             .ce_pio = RADIO_CE_PIO,
@@ -212,6 +279,9 @@ int main(void)
     
     char bufferRx[RADIO_PAYLOAD_SIZE + 1];
     char bufferTx[RADIO_PAYLOAD_SIZE + 1];
+
+    /* Initialise LED Tape*/
+    ledbuffer_t *leds = ledbuffer_init (LEDTAPE_PIO, NUM_LEDS);
 
     /* MAIN LOOP*/
     while(1)
@@ -269,5 +339,7 @@ int main(void)
 
         /* LED Task*/
         pio_output_toggle(LED_STATUS_PIO);
+        enable_LED_tape(leds);
+
     }
 }
