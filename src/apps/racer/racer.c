@@ -5,6 +5,7 @@
 #include "mcu.h"
 #include "nrf24.h"
 #include "spi.h"
+#include "adc.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -26,6 +27,15 @@
 // #define RADIO_CHANNEL 5
 // #define RADIO_ADDRESS 0x0123456789LL
 #define RADIO_PAYLOAD_SIZE 32
+#define V_CHECK_ADC_THRESHOLD 2465
+
+static const adc_cfg_t adc_cfg =
+{
+    .bits = 12,
+    .channels = BIT(ADC_CHANNEL_1),
+    .trigger = ADC_TRIGGER_SW,
+    .clock_speed_kHz = 1000
+};
 
 void initialise_racer(void)
 {
@@ -45,33 +55,6 @@ void initialise_racer(void)
 
     set_H_bridge_enable(ENABLE);
     pio_config_set (RADIO_POWER_ENABLE_PIO, PIO_OUTPUT_HIGH);
-
-}
-
-
-
-void extract_integers(char *rx_buffer) {
-    // int32_t int1, int2;
-    // int8_t byte1, byte2, byte3, byte4;
-    // int8_t int1_n_flag = 0;
-    // int8_t int2_n_flag = 0;
-    // int8_t start_byte = 0;
-
-    // for (i = 0; i<=3; i++) {
-    //     if ((rx_buffer[i] != 0x20) && (start_byte != 0)) {
-    //         start_byte = i;
-
-    //     } 
-    // }
-    // byte1 = rx_buffer[0];
-    // byte2 = rx_buffer[1];
-    // byte3 = rx_buffer[2];
-    // byte4 = rx_buffer[3];
-
-    // if (byte1 == 0x20) {
-    // }
-    // printf("%s = %x, %x, %x, %x, %x, %x, %x, %x, %x\n", rx_buffer, rx_buffer[0] , rx_buffer[1], rx_buffer[2], rx_buffer[3], rx_buffer[4], rx_buffer[5], rx_buffer[6], rx_buffer[7], rx_buffer[8]);
-
 
 }
 
@@ -108,7 +91,6 @@ int* StringToInt(char* ptr, int size)
             neg_flag = 0;
             read_flag = 0;
                 
-            //printf("new");
         }
         ptr++;
 
@@ -132,6 +114,14 @@ main (void)
         panic(LED_ERROR_PIO, 3);
     }
     
+    // Voltage Check
+    adc_t adc;
+    adc = adc_init(&adc_cfg);
+    if (! adc)
+        panic(LED_ERROR_PIO, 3);
+
+
+    // Radio
     spi_cfg_t spi_cfg =
     {
         .channel = 0,
@@ -171,7 +161,6 @@ main (void)
         {
             rx_buffer[rx_bytes] = 0;
             printf ("%s\n", rx_buffer);
-            // extract_integers(rx_buffer);
             res = StringToInt(rx_buffer, 2);
             printf("= %d %d\n", res[0], res[1]);
             pio_output_toggle (LED_STATUS_PIO);
@@ -195,6 +184,14 @@ main (void)
             pio_output_set (LED_ERROR_PIO, 1);
         }
 
+
+        uint16_t data[1];
+        adc_read(adc, data, sizeof (data));
+        if (data[0] < V_CHECK_ADC_THRESHOLD){
+            pio_output_toggle (LED_ERROR_PIO);
+        } else {
+            pio_output_high (LED_ERROR_PIO);
+        }
         // delay_ms(100);
 
     }
