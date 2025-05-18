@@ -132,6 +132,44 @@ Motor accl_calculate_duty_cyles(int acc_x, int acc_y)
     return result;
 }
 
+adxl345_t *adxl345_init (twi_t twi, twi_slave_addr_t addr)
+{
+    uint8_t response;
+
+    adxl345_t *dev = &_static_adxl345;
+    dev->addr = addr;
+    dev->twi = twi;
+
+    /* Check the device ID.  */
+    response = adxl345_read (dev, ADXL345_DEVID);
+
+    if (response != 0xE5)
+        return 0;
+
+    /* Set stream mode.  */
+    adxl345_write (dev, ADXL345_FIFO_CTL, 0x80);
+
+    /* Enable measurements.  */
+    adxl345_write (dev, ADXL345_POWER_CTL, 0x08);
+
+    /* Set full range with 4 mg/LSB.  */
+    adxl345_write (dev, ADXL345_DATA_FORMAT, 0x08);
+
+    return dev;
+}
+
+/* I JUST WROTE THESE, MAY NEED TO DOUBLE CHECK BEFORE TESTING! */
+void accl_sleep(adxl345_t *dev) {
+    adxl345_write (dev, ADXL345_POWER_CTL, 0x04); // Sleep mode
+    return dev;
+}
+
+void accl__measure(adxl345_t *dev) {
+    adxl345_write (dev, ADXL345_POWER_CTL, 0x00); // Standby mode
+    adxl345_write (dev, ADXL345_POWER_CTL, 0x03); // Measure mode
+    return dev; 
+}
+
 
 /*******************************************
  *      Radio Section
@@ -173,35 +211,28 @@ void enable_LED_tape(ledbuffer_t *leds) {
         // wait for a revolution
         ledbuffer_clear(leds);
 
-        // ledbuffer_set(leds, 0, 0, 163, 238);
-        // ledbuffer_set(leds, 1, 126, 185, 0);
-        // ledbuffer_set(leds, 2, 241, 79, 33);
-        // ledbuffer_set(leds, 3, 254, 184, 0);
+        ledbuffer_set(leds, 0, 255, 29, 0); // Orange Red 
+        ledbuffer_set(leds, 1, 255, 29, 0); // Orange Red
+        ledbuffer_set(leds, 2, 100, 186, 0); // Green
+        ledbuffer_set(leds, 3, 100, 186, 0); // Green
+        ledbuffer_set(leds, 4, 0, 164, 239); // Blue
+        ledbuffer_set(leds, 5, 0, 164, 239); // Blue
+        ledbuffer_set(leds, 6, 180, 180, 0); // Yellow
+        ledbuffer_set(leds, 7, 180, 180, 0); // Yellow
 
-        // ledbuffer_set(leds, 5, 0, 163, 238);
-        // ledbuffer_set(leds, 6, 126, 185, 0);
-        // ledbuffer_set(leds, 7, 241, 79, 33);
-        // ledbuffer_set(leds, 8, 254, 184, 0);
-
-        // ledbuffer_set(leds, 10, 0, 163, 238);
-        // ledbuffer_set(leds, 11, 126, 185, 0);
-        // ledbuffer_set(leds, 12, 241, 79, 33);
-        // ledbuffer_set(leds, 13, 254, 184, 0);
-
-        // ledbuffer_set(leds, 15, 0, 163, 238);
-        // ledbuffer_set(leds, 16, 126, 185, 0);
-        // ledbuffer_set(leds, 17, 241, 79, 33);
-        // ledbuffer_set(leds, 18, 254, 184, 0);
-
-        for (int i=0; i < NUM_LEDS; i++)
-        {
-            ledbuffer_set(leds, i, 10, 20, 0);
-        }
+        ledbuffer_set(leds, 11, 255, 29, 0); // Orange Red
+        ledbuffer_set(leds, 12, 255, 29, 0); // Orange Red
+        ledbuffer_set(leds, 13, 100, 186, 0); // Green
+        ledbuffer_set(leds, 14, 100, 186, 0); // Green
+        ledbuffer_set(leds, 15, 0, 164, 239); // Blue
+        ledbuffer_set(leds, 16, 0, 164, 239); // Blue
+        ledbuffer_set(leds, 17, 180, 180, 0); // Yellow
+        ledbuffer_set(leds, 18, 180, 180, 0); // Yellow
     
         ledCount = 0;
     }
     ledbuffer_write (leds);
-    ledbuffer_advance (leds, 1);
+    // ledbuffer_advance (leds, 2);
 }
 
 
@@ -298,6 +329,9 @@ int main(void)
     ledbuffer_t *leds = ledbuffer_init (LEDTAPE_PIO, NUM_LEDS);
     int ledCount = 0;
 
+    /* Initialise power off*/
+    bool lowPowerMode = false;
+
     /* MAIN LOOP*/
     while(1)
     {
@@ -318,7 +352,7 @@ int main(void)
             
             if (adxl345_accel_read(adxl345, accel))  {
                 Motor duty = accl_calculate_duty_cyles(accel[0], accel[1]);
-                // printf("x: %4d  y: %4d |  Duty L: %4d%%  Duty R: %4d%%\n", accel[0], accel[1], duty.left, duty.right);
+                printf("x: %4d  y: %4d |  Duty L: %4d%%  Duty R: %4d%%\n", accel[0], accel[1], duty.left, duty.right);
                 snprintf(bufferTx, sizeof(bufferTx), "%4d %4d\n", duty.left, duty.right);
 
             } else {
@@ -348,14 +382,24 @@ int main(void)
         uint16_t data[1];
         adc_read(adc, data, sizeof (data));
         if (data[0] < V_CHECK_ADC_THRESHOLD){
+            pio_output_high(LED_STATUS_PIO);
             pio_output_toggle (LED_ERROR_PIO);
+            lowPowerMode = true;
         } else {
+            pio_output_toggle(LED_STATUS_PIO);
             pio_output_high (LED_ERROR_PIO);
+            lowPowerMode = false;
         }
 
         /* LED Task*/
-        pio_output_toggle(LED_STATUS_PIO);
-        enable_LED_tape(leds);
+
+        if (lowPowerMode){
+            ledbuffer_clear(leds);
+            ledbuffer_write(leds);
+        } else {
+            enable_LED_tape(leds);
+        }
+  
 
     }
 }
