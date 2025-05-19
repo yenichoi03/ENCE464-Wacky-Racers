@@ -44,7 +44,7 @@
 /* Button  */
 #define BUTTON_PIO PA2_PIO
 #define RADIO_CHANNEL_SWITCH_1 PA21_PIO
-#define RADIO_CHANNEL_SWITCH_2 PA18_PIO
+#define RADIO_CHANNEL_SWITCH_2 PA19_PIO
 
 
 /* H-bridges   */
