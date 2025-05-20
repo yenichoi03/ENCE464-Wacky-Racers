@@ -73,55 +73,40 @@
 
 
 
-
-//--------------------------------------------------------------------------------remove malloc later-------------------------------------
-int* StringToInt(char* ptr, int size)
+void StringToInt(char* ptr, int* result, int size)
 {
     int count = 0;
-    int* result = (int*)calloc(size,  sizeof(int));
-
     int neg_flag = 0;
     int read_flag = 0;
 
     for (int i = 0; i < size; i++) {
         result[i] = 0;
     }
-
-    while (*ptr != '\0') {
-        //printf("%d\n", *ptr);
+    while ((*ptr != '\0') && (count < size)) {
         if ((*ptr >=48) && (*ptr <= 57)) {
             read_flag = 1;
             result[count] = (result[count] * 10) + (*ptr - 48);
-            //printf("so far %d", result[count]);
         }
         if ((*ptr == 45) && (read_flag == 0)) {
             neg_flag = 1;
         }
         if (*ptr == 32) {
             if (read_flag == 1) {
+                // printf("tester");
                 if (neg_flag == 1) {
-                    result[count] = result[count] * -1; 
+                    result[count] = result[count] * -1;
                 }
                 count++;
             }
             neg_flag = 0;
             read_flag = 0;
-                
         }
         ptr++;
-
     }
-
     if (neg_flag == 1) {
-        result[count] = result[count] * -1; 
+        result[count] = result[count] * -1;
     }
-
-    return result;
 }
-
-
-
-
 
 
 void radio_init(nrf24_t *nrf) {
@@ -130,9 +115,6 @@ void radio_init(nrf24_t *nrf) {
     // nrf = nrf24_init (&nrf24_cfg);
 
 }
-
-
-
 
 
 void radio_tx(nrf24_t *nrf, char *tx_buffer) {
@@ -152,4 +134,20 @@ void radio_tx(nrf24_t *nrf, char *tx_buffer) {
 
 void radio_change_channel(nrf24_t *nrf, uint8_t channel) {
     // nrf24_cfg.channel = nrf24_set_channel(nrf, 0);//channel);
+}
+
+uint8_t read_radio_channel_select(void) {
+    pio_config_set(RADIO_CE_PIO, PIO_OUTPUT_HIGH); // Should this be in init fn too?
+    switch (pio_input_get(RADIO_CHANNEL_SWITCH_1) <<1 | pio_input_get(RADIO_CHANNEL_SWITCH_2)) {
+        case 0:
+            return RADIO_CHANNEL_0;
+        case 1:
+            return RADIO_CHANNEL_1;
+        case 2:
+            return RADIO_CHANNEL_2;
+        default:
+            return RADIO_CHANNEL_3;
+    }
+    panic (LED_ERROR_PIO, 20);
+    return RADIO_CHANNEL_0;
 }
