@@ -12,7 +12,8 @@
         "adxl345.h": "c",
         "pwm.h": "c",
         "ledbuffer.h": "c",
-        "ledtape.h": "c"
+        "ledtape.h": "c",
+        "nrf24.h": "c"
     },
     "C_Cpp.errorSquiggles": "disabled",
     "clangd.enable": false,
