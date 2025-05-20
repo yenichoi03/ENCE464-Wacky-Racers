@@ -22,8 +22,10 @@ void check_batt_voltage(void (*lv_handle_func)(void), void (*hv_handle_func)(voi
 
 //-----------------------------------------------------
 //LED Tape handeling functions
-void init_racer_led_tape(ledbuffer_t *leds);
-void set_led_buffer(ledbuffer_t *leds);
+// void init_racer_led_tape(ledbuffer_t *leds);
+void set_led_buffer_normal(ledbuffer_t *leds_l);
+void set_led_buffer_warning(ledbuffer_t *leds);
+void clear_led_buff(ledbuffer_t *leds_l);
 
 #endif
 

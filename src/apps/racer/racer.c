@@ -50,8 +50,12 @@
 #define RADIO_CHANNEL_3 3
 #define RADIO_CHANNEL_4 4
 //delete later
-#define RADIO_ADDRESS 0x0123456889LL//0x0123456789LL//0x0123456889LL
+// #define RADIO_ADDRESS 0x0123456889LL//0x0123456789LL//0x0123456889LL
 
+
+// remove later
+#define RADIO_CHANNEL 6
+#define RADIO_ADDRESS 0x0123456789LL
 
 // #define RADIO_CHANNEL 5
 // #define RADIO_ADDRESS 0x0123456789LL
@@ -91,6 +95,7 @@ static bool sleep_flag = 0;
 static bool sleep_button_press_flag = 0;
 static bool sleep_button_relesed = 1;
 static bool LED_tape_enable = 1;
+static bool radio_listning = 0;
 
 
 
@@ -125,6 +130,8 @@ void dissable_high_power_draw(void){
 
     //dissable the radio power
     pio_config_set (RADIO_POWER_ENABLE_PIO, PIO_OUTPUT_LOW);
+
+    clear_led_buff(led_tape);
 
     // disable the dasterdly
     //pio_config_set(LED_INFO_PIO, PIO_OUTPUT_HIGH);
@@ -181,7 +188,7 @@ void sleep_mode_disable(void) {
 #define LED_FREQ 5
 
 //Radio frequencies
-#define RADIO_RECEVE_FREQ 20
+#define RADIO_RECEVE_FREQ 200
 #define RADIO_TRANSMIT_FREQ 5
 #define RADIO_CHANNEL_CHECK_FREQ 2
 
@@ -275,7 +282,7 @@ static void heartbeat (void)
 
 
 
-void initialise_racer(adc_cfg_t *adc_cfg, adc_t *adc, nrf24_t *nrf)
+void initialise_racer(adc_cfg_t *adc_cfg, adc_t *adc)
 {
 
     //initialise the system clock
@@ -296,17 +303,11 @@ void initialise_racer(adc_cfg_t *adc_cfg, adc_t *adc, nrf24_t *nrf)
         
 
     //initialise the USB 
-    if (usb_serial_stdio_init () < 0) {
-        panic(LED_ERROR_PIO, 3);
-    }
-
-    //initialise the radio
-    // radio_init(nrf);
-
-    // if (! nrf) {
-    //     pio_config_set (LED_ERROR_PIO, PIO_OUTPUT_HIGH);
-    //     panic (LED_ERROR_PIO, 2);   
+    // if ( < 0) {
+    //     panic(LED_ERROR_PIO, 3);
     // }
+
+    usb_serial_stdio_init();
 
     //initialise bumper
     bumper_init();
@@ -367,35 +368,67 @@ main (void)
     //radio container
     // nrf24_t *nrf;
 
+    // spi_cfg_t spi_cfg =
+    // {
+    //     .channel = 0,
+    //     .clock_speed_kHz = 1000,
+    //     .cs = RADIO_CS_PIO,
+    //     .mode = SPI_MODE_0,
+    //     .cs_mode = SPI_CS_MODE_FRAME,
+    //     .bits = 8
+    // };
+    // nrf24_cfg_t nrf24_cfg =
+    // {
+    //     .channel = RADIO_CHANNEL,
+    //     .address = RADIO_ADDRESS,
+    //     .payload_size = RADIO_PAYLOAD_SIZE,
+    //     .ce_pio = RADIO_CE_PIO,
+    //     // If the IRQ pin is not connected, use a value of 0.
+    //     // .irq_pio = 0,
+    //     .irq_pio = RADIO_IRQ_PIO,
+    //     .spi = spi_cfg,
+    // };
+
+    //----------------------------------------------------------------------------------------
+    // initialize radio
+    //----------------------------------------------------------------------------------------
+
     spi_cfg_t spi_cfg =
-    {
-        .channel = 0,
-        .clock_speed_kHz = 1000,
-        .cs = RADIO_CS_PIO,
-        .mode = SPI_MODE_0,
-        .cs_mode = SPI_CS_MODE_FRAME,
-        .bits = 8
-    };
+        {
+            .channel = 0,
+            .clock_speed_kHz = 1000,
+            .cs = RADIO_CS_PIO,
+            .mode = SPI_MODE_0,
+            .cs_mode = SPI_CS_MODE_FRAME,
+            .bits = 8
+        };
     nrf24_cfg_t nrf24_cfg =
-    {
-        .channel = 1,
-        .address = RADIO_ADDRESS,
-        .payload_size = RADIO_PAYLOAD_SIZE,
-        .ce_pio = RADIO_CE_PIO,
-        // If the IRQ pin is not connected, use a value of 0.
-        // .irq_pio = 0,
-        .irq_pio = RADIO_IRQ_PIO,
-        .spi = spi_cfg,
-    };
+        {
+            .channel = RADIO_CHANNEL,
+            .address = RADIO_ADDRESS,
+            .payload_size = RADIO_PAYLOAD_SIZE,
+            .ce_pio = RADIO_CE_PIO,
+            .irq_pio = RADIO_IRQ_PIO,
+            .spi = spi_cfg,
+        };
+
+
+
+    pio_config_set(RADIO_POWER_ENABLE_PIO, PIO_OUTPUT_HIGH);
+    delay_ms(10);
 
     nrf = nrf24_init (&nrf24_cfg);
+    if (! nrf) {
+        panic (LED_ERROR_PIO, 2);
+    }
+    // nrf = nrf24_init (&nrf24_cfg);
     // if (! nrf) {
     // panic (LED_ERROR_PIO, 2);
     // }
 
     // int* res;
 
-    initialise_racer(&adc_cfg, &adc, nrf); 
+    initialise_racer(&adc_cfg, &adc); 
 
     static uint ticks = 0;
     static uint bumper_ticks = 0;
@@ -419,6 +452,7 @@ main (void)
             // update tick counter
             ticks++;
             sleep_ticks++;
+            
 
             if (sleep_ticks >= SYSCLOCK_HZ / SLEEP_REQ_CHECK_FREQ) {
 
@@ -436,8 +470,9 @@ main (void)
 
                 LED_flash_ticks++;
 
-                if (LED_flash_ticks >= PACER_RATE / LED_FLASH_RATE / 2)
+                if (LED_flash_ticks >= PACER_RATE / LED_FLASH_RATE)
                 {
+
                     LED_flash_ticks = 0;
 
                     /* Toggle LED.  */
@@ -505,29 +540,114 @@ main (void)
             radio_tx_ticks++;
             radio_rx_ticks++;
 
-            if (radio_tx_ticks >= SYSCLOCK_HZ / RADIO_TRANSMIT_FREQ) {
+            // if (radio_tx_ticks >= SYSCLOCK_HZ / RADIO_TRANSMIT_FREQ) {
 
-                radio_tx_ticks = 0;
+            //     radio_tx_ticks = 0;
 
-                char tx_buffer[RADIO_PAYLOAD_SIZE + 1];
+            //     char tx_buffer[RADIO_PAYLOAD_SIZE + 1];
 
-                // check_bumper_collision(&bumper_flag, tx_buffer, sizeof(tx_buffer));
-                if (bumper_flag) {
-                    //pio_output_high (LED_ERROR_PIO);
-                    //*bumper_flag = 1;
-                    snprintf (tx_buffer, sizeof(tx_buffer), "T\r\n");
-                } else {
-                    // pio_output_low(LED_ERROR_PIO);
-                    // *bumper_flag = 0;
-                    snprintf (tx_buffer, sizeof(tx_buffer), "F\r\n");
+            //     // check_bumper_collision(&bumper_flag, tx_buffer, sizeof(tx_buffer));
+            //     if (bumper_flag) {
+            //         //pio_output_high (LED_ERROR_PIO);
+            //         //*bumper_flag = 1;
+            //         snprintf (tx_buffer, sizeof(tx_buffer), "T\r\n");
+            //     } else {
+            //         // pio_output_low(LED_ERROR_PIO);
+            //         // *bumper_flag = 0;
+            //         snprintf (tx_buffer, sizeof(tx_buffer), "F\r\n");
+            //     }
+
+            //     // snprintf (tx_buffer, sizeof(tx_buffer), "T\r\n");
+
+            //     if (!nrf24_write (nrf, tx_buffer, RADIO_PAYLOAD_SIZE)) {
+            //         // pio_config_set (LED_ERROR_PIO, PIO_OUTPUT_LOW);
+            //         // delay_ms(20); 
+            //         // pio_config_set (LED_ERROR_PIO, PIO_OUTPUT_HIGH);
+            //     }
+            // }
+            //----------------------------------------------------------------------------------------------------------------------
+            //----------------------------------------------------------------------------------------------------------------------
+            // Functions that require sufficient power
+            //----------------------------------------------------------------------------------------------------------------------
+            //----------------------------------------------------------------------------------------------------------------------
+            if (!power_insuffisient_flag) {
+                
+            
+                //----------------------------------------------------------------------------------------
+                // Cycle LED Tape
+                //----------------------------------------------------------------------------------------
+                LED_tape_ticks++;
+                if (LED_tape_ticks >= (SYSCLOCK_HZ / LED_TAPE_UPDATE_FREQ) / 2 ) {
+
+                    LED_tape_ticks = 0;
+
+                    if (!bumper_flag) {
+                        set_led_buffer_normal(led_tape);
+                    } else {
+                        set_led_buffer_warning(led_tape);
+                    }
+                    
+                    
                 }
 
-                snprintf (tx_buffer, sizeof(tx_buffer), "T\r\n");
 
-                if (!nrf24_write (nrf, tx_buffer, RADIO_PAYLOAD_SIZE)) {
-                    // pio_config_set (LED_ERROR_PIO, PIO_OUTPUT_LOW);
-                    // delay_ms(20); 
-                    // pio_config_set (LED_ERROR_PIO, PIO_OUTPUT_HIGH);
+                //----------------------------------------------------------------------------------------
+                // Radio stuff
+                //----------------------------------------------------------------------------------------
+                radio_rx_ticks++;
+
+                if (radio_rx_ticks >= (SYSCLOCK_HZ / RADIO_RECEVE_FREQ)) {
+                    // printf ("test");
+                    pio_output_toggle (LED_INFO_PIO);
+                    // delay_ms(10);
+
+                    radio_rx_ticks = 0;
+
+                    char buffer[RADIO_PAYLOAD_SIZE];
+
+                    // if (radio_listning)
+                    // {
+                    //     nrf24_power_down (nrf);
+                    //     // pio_output_set (RX_LED, 0);
+                    //     radio_listning = false;
+                    // }
+                    // // pio_output_set (TX_LED, 1);
+                    // sprintf (buffer, "Hello world %d", 2);
+
+                    // if (! nrf24_write (nrf, buffer, sizeof (buffer)))
+                    // {
+                    //     printf ("TX: FAILURE\n");
+                    // } else
+                    // {
+                    //     printf ("TX: %s\n", buffer);
+                    // }
+
+                    if (radio_listning) {
+                        // printf("try read\n");
+                        // delay_ms(20);
+                        if (nrf24_read (nrf, buffer, sizeof (buffer)))
+                        {
+                            // pio_output_set (LED_INFO_PIO, 0);
+                            printf ("RX: %s\n", buffer);
+                            // delay_ms(50);
+                            pio_output_set (LED_INFO_PIO, 0);
+                        }
+                        else
+                        {
+                            pio_output_set (LED_INFO_PIO, 1);
+                        }
+                    }
+
+                    if (!radio_listning)
+                    {
+                        if (!nrf24_listen (nrf)) {
+                            // panic (LED_ERROR_PIO, 6);
+                        }
+                        pio_output_set (LED_INFO_PIO, 1);
+                        radio_listning = 1;
+                    }
+
+                    
                 }
             }
 
@@ -583,13 +703,6 @@ main (void)
         //         sleep_ticks = 0;
         //     }
 
-                
-
-        // //---------------------------------------------------------------------------------------------------------------------------random
-
-        //     // pio_output_low(LED_STATUS_PIO);
-
-        //     LED_tape_ticks++;
 
 
 
@@ -705,15 +818,7 @@ main (void)
         //     }
             
 
-        //     //----------------------------------------------------------------------------------------
-        //     // flash signal LEDS
-        //     //----------------------------------------------------------------------------------------
 
-        //     if (LED_signal_ticks >= SYSCLOCK_HZ / LED_FREQ) {
-        //         //reset flag
-        //         LED_signal_ticks = 0;
-        //         LED_display_status(power_insuffisient_flag, bumper_flag);
-        //     }
 
 
         //     //----------------------------------------------------------------------------------------
@@ -731,41 +836,11 @@ main (void)
         //         }
         //     }
 
-            // //----------------------------------------------------------------------------------------
-            // // flash normal LED
-            // //----------------------------------------------------------------------------------------
-            // if ((!power_insuffisient_flag) && (!bumper_flag)) {
-
-            //     LED_flash_ticks++;
-
-            //     if (LED_flash_ticks >= PACER_RATE / LED_FLASH_RATE / 2)
-            //     {
-            //         LED_flash_ticks = 0;
-
-            //         /* Toggle LED.  */
-            //         pio_output_toggle (LED_STATUS_PIO);
-            //     }
-            // } else if (power_insuffisient_flag) {
-            //     pio_output_high(LED_STATUS_PIO);
-            // }
 
 
 
-        //     //----------------------------------------------------------------
-        //     // check power state
-        //     if (power_insuffisient_flag) {
-        //         return;
-        //     }
-
-        //     if (LED_tape_ticks >= (SYSCLOCK_HZ / LED_TAPE_UPDATE_FREQ) / 2 ) {
-
-                
-        //         LED_tape_ticks = 0;
 
 
-        //         set_led_buffer(led_tape);
-                
-        //     }
 
 
 

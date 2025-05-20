@@ -6,6 +6,7 @@
 #include <pio.h>
 #include "mcu.h"
 #include "sysclock.h"
+#include "usb_serial.h"
 #include "target.h"
 #include "pacer.h"
 #include "ledtape.h"
@@ -81,18 +82,19 @@ void check_batt_voltage(void (*lv_handle_func)(void), void (*hv_handle_func)(voi
     if (data[0] <= V_CHECK_ADC_THRESHOLD) {
         *power_insuffisient_flag = 1;
         printf("LOW POWER %d", *power_insuffisient_flag);
-        dissable_high_power_draw();
+        delay_ms(5);
+        // lv_handle_func();
         if (*previous_power_state == 1) {
             *previous_power_state = 0;
-            dissable_high_power_draw();
+            lv_handle_func();
         }    
     } else {
         *power_insuffisient_flag = 0;
-        enable_high_power_draw();
+        // hv_handle_func();
         if (*previous_power_state == 0) {
             *previous_power_state = 1;
             pio_output_high(LED_ERROR_PIO);
-            enable_high_power_draw();
+            hv_handle_func();
         }
     }
 
@@ -105,6 +107,24 @@ void check_batt_voltage(void (*lv_handle_func)(void), void (*hv_handle_func)(voi
 // LED Tape functions
 //----------------------------------------------------------------------------------------------------------------------------------
 
+
+//Note:
+// ledbuffer_set(leds_l, 0, 255, 0, 0); //Red
+// ledbuffer_set(leds_l, 1, 255, 0, 128); //Rose
+// ledbuffer_set(leds_l, 2, 255, 0, 255); //Magenta
+// ledbuffer_set(leds_l, 3, 128, 0, 255); //Violate
+// ledbuffer_set(leds_l, 4, 0, 0, 255); //Blue
+// ledbuffer_set(leds_l, 5, 0, 128, 255); //Azure
+// ledbuffer_set(leds_l, 6, 0, 255, 255); //Cyan
+// ledbuffer_set(leds_l, 7, 0, 255, 128); // Spring green
+// ledbuffer_set(leds_l, 8, 0, 255, 0); //green
+// ledbuffer_set(leds_l, 9, 128, 255, 0); //charatuse
+// ledbuffer_set(leds_l, 10, 255, 255, 0); // yellow
+// ledbuffer_set(leds_l, 11, 255, 128, 0); // orange
+
+
+
+
 // static ledbuffer_t *leds_loc;
 
 
@@ -115,9 +135,9 @@ void check_batt_voltage(void (*lv_handle_func)(void), void (*hv_handle_func)(voi
 // }
 
 
-void set_led_buffer(ledbuffer_t *leds_l) {
+void set_led_buffer_normal(ledbuffer_t *leds_l) {
     static int count = 0;
-    static bool blue = false;
+    // static bool blue = false;
 
     
 
@@ -125,27 +145,92 @@ void set_led_buffer(ledbuffer_t *leds_l) {
         
         // wait for a revolution
         ledbuffer_clear(leds_l);
-        if (blue)
+        if (1)
         {
-            ledbuffer_set(leds_l, 0, 0, 0, 255);
-            ledbuffer_set(leds_l, NUM_LEDS / 2, 0, 0, 255);
+            for (uint8_t i = 0; i <NUM_LEDS; i++) {
+                uint8_t red = 0;
+                uint8_t green = 0;
+                uint8_t blue = 0;
+
+                //decide red
+                if ((i + 2) % 12 < 5) {
+                    red = 255;
+                } else if ((i % 12 == 9) || (i %12 == 3)) {
+                    red = 128;
+                }
+
+                //decide green
+                if ((i + 6) % 12 < 5) {
+                    green = 255;
+                } else if ((i % 12 == 5) || (i %12 == 11)) {
+                    green = 128;
+                }
+
+                //decide blue
+                if ((i + 10) % 12 < 5) {
+                    blue = 255;
+                } else if ((i % 12 == 1) || (i %12 == 7)) {
+                    blue = 128;
+                }
+
+                ledbuffer_set(leds_l, i, red, green, blue);
+            }
+            
         }
         else
         {
             ledbuffer_set(leds_l, 0, 255, 0, 0);
             ledbuffer_set(leds_l, NUM_LEDS / 2, 255, 0, 0);
         }
-        blue = !blue;
+        // blue = !blue;
         count = 0;
     }
-
-    // pio_output_high(LED_ERROR_PIO);
-    // delay_ms(2500);
-    // pio_output_low(LED_ERROR_PIO);
     
     ledbuffer_write (leds_l);
     ledbuffer_advance (leds_l, 1);
     
+}
+
+
+
+
+//------------------------------------------------------
+//flash red LED's on and off
+void set_led_buffer_warning(ledbuffer_t *leds_l) {
+    static int count = 0;
+    static bool blue = false;
+
+    
+
+    if (count++ == (NUM_LEDS / 4)){
+        
+        // wait for a revolution
+        ledbuffer_clear(leds_l);
+        if (blue)
+        {
+            for (uint8_t i = 0; i <NUM_LEDS; i++) {
+                ledbuffer_set(leds_l, i, 128, 0, 0);
+            }
+            
+            // ledbuffer_set(leds_l, NUM_LEDS / 2, 0, 0, 255);
+        }
+        else
+        {
+            for (uint8_t i = 0; i <NUM_LEDS; i++) {
+                ledbuffer_set(leds_l, i, 0, 0, 0);
+            }
+        }
+        blue = !blue;
+        count = 0;
+    }
+    
+    ledbuffer_write (leds_l);
+    ledbuffer_advance (leds_l, 1);
+    
+}
+
+void clear_led_buff(ledbuffer_t *leds_l) {
+    ledbuffer_clear(leds_l);
 }
 
 
