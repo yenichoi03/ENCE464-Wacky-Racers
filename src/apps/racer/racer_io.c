@@ -47,6 +47,7 @@ void sleep_button_check(bool *sleep_flag, bool *sleep_button_press, bool *change
     
     if (!pio_input_get (BUTTON_PIO)) {
         if (*sleep_button_press) {
+            
             if (*change_ready) {
                 *change_ready = 0;
                 toggle_bool(sleep_flag);
@@ -56,9 +57,10 @@ void sleep_button_check(bool *sleep_flag, bool *sleep_button_press, bool *change
                 } else {
                     sleep_deactivate();
                 }
-        }
+            }
             
         } else {
+            
             *sleep_button_press = 1;
         }
 
