@@ -81,18 +81,18 @@ void check_batt_voltage(void (*lv_handle_func)(void), void (*hv_handle_func)(voi
     if (data[0] <= V_CHECK_ADC_THRESHOLD) {
         *power_insuffisient_flag = 1;
         printf("LOW POWER %d", *power_insuffisient_flag);
-        dissable_high_power_draw();
+        // dissable_high_power_draw();
         if (*previous_power_state == 1) {
             *previous_power_state = 0;
-            dissable_high_power_draw();
+            lv_handle_func();
         }    
     } else {
         *power_insuffisient_flag = 0;
-        enable_high_power_draw();
+        // enable_high_power_draw();
         if (*previous_power_state == 0) {
             *previous_power_state = 1;
             pio_output_high(LED_ERROR_PIO);
-            enable_high_power_draw();
+            hv_handle_func();
         }
     }
 
@@ -146,6 +146,10 @@ void set_led_buffer(ledbuffer_t *leds_l) {
     ledbuffer_write (leds_l);
     ledbuffer_advance (leds_l, 1);
     
+}
+
+void clear_led_buff(ledbuffer_t *leds_l) {
+
 }
 
 
