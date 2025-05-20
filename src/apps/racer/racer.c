@@ -99,8 +99,8 @@ static bool radio_listning = 0;
 static bool request_bumper_state = 0;
 
 
-static int left_motor_speed = 200;
-static int right_motor_speed = 200;
+static int left_motor_speed = 0;
+static int right_motor_speed = 0;
 
 
 
