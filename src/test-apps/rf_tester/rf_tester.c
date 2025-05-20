@@ -284,6 +284,8 @@
 #define TX_BTN PA2_PIO
 #define RX_BTN PB3_PIO
 
+#define IDENTIFIER_KEY 2864
+
 
 
 //---------------------------------------------------------
@@ -396,62 +398,117 @@ int main (void)
     }
 #endif
 
+    uint poll_ticks = 0;
+    uint poll_wait_ticks = 0;
+
+    uint poll_flag = 0;
+
+    bool get_data_flag = 0;
+    uint rx_wait_count = 0;
+
     while (1)
     {
+
+        
+
         char buffer[RADIO_PAYLOAD_SIZE];
 
         pacer_wait ();
 
-        // If the tx button is pushed, stop listening & tx a packet
-        // LED will turn on while transmitting, and off when done
-        if (button_poll (tx_btn) == BUTTON_STATE_DOWN)
-        {
-            if (listening)
-            {
-                nrf24_power_down (nrf);
-                pio_output_set (RX_LED, 0);
-                listening = false;
-            }
-            pio_output_set (TX_LED, 1);
-            sprintf (buffer, " %d   %d", ((2 * tx_count++) % 1000), 200);
+        // get_data_flag = 1;
 
-            if (! nrf24_write (nrf, buffer, sizeof (buffer)))
+        if (!get_data_flag) {
+            
+            // If the tx button is pushed, stop listening & tx a packet
+            // LED will turn on while transmitting, and off when done
+            if (button_poll (tx_btn) == BUTTON_STATE_DOWN)
             {
-                printf ("TX: FAILURE (%s) FAIL\n", buffer);
+                poll_ticks++;
+                if (listening)
+                {
+                    nrf24_power_down (nrf);
+                    pio_output_set (RX_LED, 0);
+                    listening = false;
+                }
+                pio_output_set (TX_LED, 1);
+                if (poll_ticks < 30) {
+                    sprintf (buffer, "%d  %d   %d  %d %d", IDENTIFIER_KEY, ((2 * tx_count++) % 1000), 200, 0, 0);
+                    get_data_flag = 0;
+                } else {
+                    poll_ticks = 0;
+                    sprintf (buffer, "%d  %d   %d  %d %d", IDENTIFIER_KEY, ((2 * tx_count++) % 1000), 200, 1, 0);
+                    get_data_flag = 1;
+                }
+                
+
+                if (! nrf24_write (nrf, buffer, sizeof (buffer)))
+                {
+                    printf ("TX: FAILURE (%s) FAIL\n", buffer);
+                } else
+                {
+                    printf ("TX: %s\n", buffer);
+                }
             } else
             {
-                printf ("TX: %s\n", buffer);
+                pio_output_set (TX_LED, 0);
             }
-        } else
-        {
-            pio_output_set (TX_LED, 0);
         }
 
-        // If we're listening, and there is data available, then
-        // pulse the LED low and print the data to the usb port
-        if (listening)
-        {
-            if (nrf24_read (nrf, buffer, sizeof (buffer)))
-            {
-                pio_output_set (RX_LED, 0);
-                printf ("RX: %s\n", buffer);
-                pio_output_set (LED_STATUS_PIO, 0);
-            }
-            else
-            {
+
+        
+
+
+
+        if (get_data_flag) {
+            // If we're listening, and there is data available, then
+            // pulse the LED low and print the data to the usb port
+            rx_wait_count++;
+
+            if (rx_wait_count < 5) {
+                if (listening)
+                {
+                    if (nrf24_read (nrf, buffer, sizeof (buffer)))
+                    {
+                        pio_output_set (RX_LED, 0);
+                        printf ("RX: %s\n", buffer);
+                        pio_output_set (LED_STATUS_PIO, 0);
+                        rx_wait_count = 0;
+                        get_data_flag = 0; 
+                    }
+                    else
+                    {
+                        pio_output_set (RX_LED, 1);
+                        printf ("NO RX\n");
+                    }
+                }
+
+                if (!nrf24_listen (nrf))
+                {
+                    panic (LED_ERROR_PIO, 6);
+                }
                 pio_output_set (RX_LED, 1);
+                listening = true;
+            } else {
+                rx_wait_count = 0;
+                get_data_flag = 0;
+            }
+
+
+            
+
+
+            // If we press the rx button and we're not currently listening,
+            // then start listening & turn the 'receiving' led on
+            if (button_poll (rx_btn) == BUTTON_STATE_DOWN && !listening)
+            {
+                if (!nrf24_listen (nrf))
+                    panic (LED_ERROR_PIO, 6);
+                pio_output_set (RX_LED, 1);
+                listening = true;
             }
         }
 
-        // If we press the rx button and we're not currently listening,
-        // then start listening & turn the 'receiving' led on
-        if (button_poll (rx_btn) == BUTTON_STATE_DOWN && !listening)
-        {
-            if (!nrf24_listen (nrf))
-                panic (LED_ERROR_PIO, 6);
-            pio_output_set (RX_LED, 1);
-            listening = true;
-        }
+        
 
         // // Flash the lights if we ever go to low battery state
         // while (battery_millivolts () < 5000)

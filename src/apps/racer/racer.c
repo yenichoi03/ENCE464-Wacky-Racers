@@ -56,6 +56,7 @@
 // remove later
 #define RADIO_CHANNEL 6
 #define RADIO_ADDRESS 0x0123456789LL
+#define IDENTIFIER_KEY 2864 // if first int measured is not this ignore message
 
 // #define RADIO_CHANNEL 5
 // #define RADIO_ADDRESS 0x0123456789LL
@@ -164,6 +165,9 @@ void sleep_mode_enable(void) {
     //set all the leds to be off
     set_all_LED(0);
 
+    // clear the LED buffer
+    clear_led_buff(led_tape);
+
 
 }
 
@@ -174,6 +178,35 @@ void sleep_mode_disable(void) {
     //pio_config_set (LED_INFO_PIO, PIO_OUTPUT_LOW);
 
     set_all_LED(0);
+
+    spi_cfg_t spi_cfg =
+        {
+            .channel = 0,
+            .clock_speed_kHz = 1000,
+            .cs = RADIO_CS_PIO,
+            .mode = SPI_MODE_0,
+            .cs_mode = SPI_CS_MODE_FRAME,
+            .bits = 8
+        };
+    nrf24_cfg_t nrf24_cfg =
+        {
+            .channel = RADIO_CHANNEL,
+            .address = RADIO_ADDRESS,
+            .payload_size = RADIO_PAYLOAD_SIZE,
+            .ce_pio = RADIO_CE_PIO,
+            .irq_pio = RADIO_IRQ_PIO,
+            .spi = spi_cfg,
+        };
+
+
+
+    pio_config_set(RADIO_POWER_ENABLE_PIO, PIO_OUTPUT_HIGH);
+    delay_ms(10);
+
+    nrf = nrf24_init (&nrf24_cfg);
+    if (! nrf) {
+        panic (LED_ERROR_PIO, 2);
+    }
 }
 
 
@@ -193,7 +226,7 @@ void sleep_mode_disable(void) {
 
 //Radio frequencies
 #define RADIO_RECEVE_FREQ 200
-#define RADIO_TRANSMIT_FREQ 5
+#define RADIO_TRANSMIT_FREQ 30
 #define RADIO_CHANNEL_CHECK_FREQ 2
 
 //peripheral frequencies
@@ -449,6 +482,8 @@ main (void)
     static uint radio_rx_ticks = 0;
     static uint motor_update_ticks = 0;
     
+
+    static uint transmit_count = 0;
     // pacer_init(PACER_RATE);
 
     while (1)
@@ -543,8 +578,7 @@ main (void)
             //----------------------------------------------------------------------------------------
             // Send and recive radio
             //----------------------------------------------------------------------------------------
-            radio_tx_ticks++;
-            radio_rx_ticks++;
+            // radio_rx_ticks++;
 
             // if (radio_tx_ticks >= SYSCLOCK_HZ / RADIO_TRANSMIT_FREQ) {
 
@@ -597,12 +631,17 @@ main (void)
                 }
 
 
-                //----------------------------------------------------------------------------------------
+                //----------------------------------------------------------------------------------------------------------------------
                 // Radio stuff
+                //----------------------------------------------------------------------------------------------------------------------
+
+
+                //----------------------------------------------------------------------------------------
+                // Radio recive
                 //----------------------------------------------------------------------------------------
                 radio_rx_ticks++;
 
-                if (radio_rx_ticks >= (SYSCLOCK_HZ / RADIO_RECEVE_FREQ)) {
+                if ((radio_rx_ticks >= (SYSCLOCK_HZ / RADIO_RECEVE_FREQ)) && (!request_bumper_state)) {
                     // printf ("test");
                     pio_output_toggle (LED_INFO_PIO);
                     // delay_ms(10);
@@ -611,67 +650,62 @@ main (void)
 
                     char buffer[RADIO_PAYLOAD_SIZE];
 
-                    // if (radio_listning)
-                    // {
-                    //     nrf24_power_down (nrf);
-                    //     // pio_output_set (RX_LED, 0);
-                    //     radio_listning = false;
-                    // }
-                    // // pio_output_set (TX_LED, 1);
-                    // sprintf (buffer, "Hello world %d", 2);
+                    if (request_bumper_state == 0) {
+                        if (radio_listning) {
+                            // printf("try read\n");
+                            // delay_ms(20);
+                            uint8_t rx_Bytes;
 
-                    // if (! nrf24_write (nrf, buffer, sizeof (buffer)))
-                    // {
-                    //     printf ("TX: FAILURE\n");
-                    // } else
-                    // {
-                    //     printf ("TX: %s\n", buffer);
-                    // }
+                            rx_Bytes = nrf24_read (nrf, buffer, sizeof (buffer));
 
-                    if (radio_listning) {
-                        // printf("try read\n");
-                        // delay_ms(20);
-                        uint8_t rx_Bytes;
+                            if (rx_Bytes != 0)
+                            {
+                                int result_int[] = {0, 0, 0, 0, 0};
 
-                        rx_Bytes = nrf24_read (nrf, buffer, sizeof (buffer));
+                                // pio_output_set (LED_INFO_PIO, 0);
+                                printf ("RX: %s\n", buffer);
+                                // delay_ms(50);
+                                // buffer[rx_bytes] = 0;
 
-                        if (rx_Bytes != 0)
-                        {
-                            int result_int[] = {0, 0, 0};
+                                StringToInt(buffer, result_int, 5);
+                                if (result_int[0] == IDENTIFIER_KEY) {
+                                    left_motor_speed = result_int[1];
+                                    right_motor_speed = result_int[2];
+                                    if (result_int[3] == 1) {
+                                        request_bumper_state = 1;
+                                    } else {
+                                        request_bumper_state = 0;
+                                    }
+                                     
+                                }
+                                
 
-                            // pio_output_set (LED_INFO_PIO, 0);
-                            printf ("RX: %s\n", buffer);
-                            // delay_ms(50);
-                            // buffer[rx_bytes] = 0;
+                                pio_output_set (LED_INFO_PIO, 0);
 
-                            StringToInt(buffer, result_int, 2);
-
-                            left_motor_speed = result_int[0];
-                            right_motor_speed = result_int[1];
-
-                            pio_output_set (LED_INFO_PIO, 0);
-
-                            // if (res[2] == 1) { // request bumper state => 'f' (res[2] = 1 )
-                            //     request_bumper_state = 1;
-                            // } 
-                            
+                                // if (res[2] == 1) { // request bumper state => 'f' (res[2] = 1 )
+                                //     request_bumper_state = 1;
+                                // } 
+                                
+                            }
+                            else
+                            {
+                                pio_output_set (LED_INFO_PIO, 1);
+                            }
                         }
-                        else
+
+                        if (!radio_listning)
                         {
+                            if (!nrf24_listen (nrf)) {
+                                // panic (LED_ERROR_PIO, 6);
+                            }
                             pio_output_set (LED_INFO_PIO, 1);
+                            radio_listning = 1;
                         }
                     }
 
-                    if (!radio_listning)
-                    {
-                        if (!nrf24_listen (nrf)) {
-                            // panic (LED_ERROR_PIO, 6);
-                        }
-                        pio_output_set (LED_INFO_PIO, 1);
-                        radio_listning = 1;
-                    }
+                    
 
-                    uint8_t rx_bytes;  
+                    // uint8_t rx_bytes;  
 
         //         int* res;
 
@@ -688,6 +722,56 @@ main (void)
         //             right_motor_control(res[1] * 10);
         //         }
                 }
+
+
+                //----------------------------------------------------------------------------------------
+                // Radio Transmit
+                //----------------------------------------------------------------------------------------
+                radio_tx_ticks++;
+
+                if (radio_tx_ticks >= (SYSCLOCK_HZ /RADIO_TRANSMIT_FREQ)) {
+
+                    char tx_buffer[RADIO_PAYLOAD_SIZE];
+
+                    if (transmit_count < 3) {
+                        transmit_count++; 
+
+
+                        if (request_bumper_state){    
+                            if (radio_listning)
+                            {
+                                nrf24_power_down (nrf);
+                                radio_listning = 0;
+                            }
+
+                            if (bumper_flag) {
+                                sprintf (tx_buffer, "T\n\r");
+                            } else {
+                                sprintf (tx_buffer, "F\n\r");
+                            }
+                            
+
+                            if (! nrf24_write (nrf, tx_buffer, sizeof (tx_buffer)))
+                            {
+                                printf ("TX: FAILURE (%s) FAIL\n", tx_buffer);
+                            } else
+                            {
+                                request_bumper_state = 0;
+                                printf ("TX: %s\n", tx_buffer);
+                            }
+                        }
+
+                    } else {
+                        transmit_count = 0;
+                        request_bumper_state = 0;
+                    }
+                    
+
+                }
+                    
+
+
+
 
                 //----------------------------------------------------------------------------------------
                 // motor speed update
