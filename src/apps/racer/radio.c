@@ -74,11 +74,10 @@
 
 
 
-//--------------------------------------------------------------------------------remove malloc later-------------------------------------
-int* StringToInt(char* ptr, int size)
+int* StringToInt(char* ptr, int* result, int size)
 {
     int count = 0;
-    int* result = (int*)malloc(size * sizeof(int));
+    // int* result = (int*)malloc(size * sizeof(int));
 
     int neg_flag = 0;
     int read_flag = 0;
@@ -87,8 +86,7 @@ int* StringToInt(char* ptr, int size)
         result[i] = 0;
     }
 
-    while (*ptr != '\0') {
-        //printf("%d\n", *ptr);
+    while ((*ptr != '\0') && (count < size)) {
         if ((*ptr >=48) && (*ptr <= 57)) {
             read_flag = 1;
             result[count] = (result[count] * 10) + (*ptr - 48);
@@ -99,25 +97,78 @@ int* StringToInt(char* ptr, int size)
         }
         if (*ptr == 32) {
             if (read_flag == 1) {
+                // printf("tester");
                 if (neg_flag == 1) {
-                    result[count] = result[count] * -1; 
+                    result[count] = result[count] * -1;
                 }
                 count++;
             }
             neg_flag = 0;
             read_flag = 0;
-                
+               
+            //printf("new");
         }
         ptr++;
 
     }
 
     if (neg_flag == 1) {
-        result[count] = result[count] * -1; 
+        result[count] = result[count] * -1;
     }
 
-    return result;
+    // return result;
 }
+
+
+
+
+
+
+
+//--------------------------------------------------------------------------------remove malloc later-------------------------------------
+// int* StringToInt(char* ptr, int size)
+// {
+//     int count = 0;
+//     int* result = (int*)malloc(size * sizeof(int));
+
+//     int neg_flag = 0;
+//     int read_flag = 0;
+
+//     for (int i = 0; i < size; i++) {
+//         result[i] = 0;
+//     }
+
+//     while (*ptr != '\0') {
+//         //printf("%d\n", *ptr);
+//         if ((*ptr >=48) && (*ptr <= 57)) {
+//             read_flag = 1;
+//             result[count] = (result[count] * 10) + (*ptr - 48);
+//             //printf("so far %d", result[count]);
+//         }
+//         if ((*ptr == 45) && (read_flag == 0)) {
+//             neg_flag = 1;
+//         }
+//         if (*ptr == 32) {
+//             if (read_flag == 1) {
+//                 if (neg_flag == 1) {
+//                     result[count] = result[count] * -1; 
+//                 }
+//                 count++;
+//             }
+//             neg_flag = 0;
+//             read_flag = 0;
+                
+//         }
+//         ptr++;
+
+//     }
+
+//     if (neg_flag == 1) {
+//         result[count] = result[count] * -1; 
+//     }
+
+//     return result;
+// }
 
 
 

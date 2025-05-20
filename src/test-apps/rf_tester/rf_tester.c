@@ -170,22 +170,49 @@ int main (void)
 
         // char buffer[RADIO_PAYLOAD_SIZE];
 
-        if (listening)
-        {
-            nrf24_power_down (nrf);
-            // pio_output_set (RX_LED, 0);
-            listening = false;
-        }
-        // pio_output_set (TX_LED, 1);
-        sprintf (buffer, "Hello world %d", 2);
 
-        if (! nrf24_write (nrf, buffer, sizeof (buffer)))
-        {
-            printf ("TX: FAILURE\n");
-        } else
-        {
-            printf ("TX: %s\n", buffer);
+        if (listening) {
+            // printf("try read\n");
+            // delay_ms(20);
+            if (nrf24_read (nrf, buffer, sizeof (buffer)))
+            {
+                // pio_output_set (LED_INFO_PIO, 0);
+                printf ("RX: %s\n", buffer);
+                // delay_ms(50);
+                pio_output_set (LED_INFO_PIO, 0);
+            }
+            else
+            {
+                pio_output_set (LED_INFO_PIO, 1);
+            }
         }
+
+        if (!listening)
+        {
+            if (!nrf24_listen (nrf)) {
+                // panic (LED_ERROR_PIO, 6);
+            }
+            pio_output_set (LED_INFO_PIO, 1);
+            listening = 1;
+        }
+
+
+        // if (listening)
+        // {
+        //     nrf24_power_down (nrf);
+        //     // pio_output_set (RX_LED, 0);
+        //     listening = false;
+        // }
+        // // pio_output_set (TX_LED, 1);
+        // sprintf (buffer, "Hello world %d", 2);
+
+        // if (! nrf24_write (nrf, buffer, sizeof (buffer)))
+        // {
+        //     printf ("TX: FAILURE\n");
+        // } else
+        // {
+        //     printf ("TX: %s\n", buffer);
+        // }
 
         // // Flash the lights if we ever go to low battery state
         // while (battery_millivolts () < 5000)

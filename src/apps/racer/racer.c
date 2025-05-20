@@ -96,7 +96,11 @@ static bool sleep_button_press_flag = 0;
 static bool sleep_button_relesed = 1;
 static bool LED_tape_enable = 1;
 static bool radio_listning = 0;
+static bool request_bumper_state = 0;
 
+
+static int left_motor_speed = 0;
+static int right_motor_speed = 0;
 
 
 
@@ -197,6 +201,7 @@ void sleep_mode_disable(void) {
 #define BUMPER_CHECK_FREQ 10  
 #define BATT_VOLTAGE_CHECK_FREQ 10
 #define LED_TAPE_UPDATE_FREQ 10//30
+#define MOTOR_SPEED_UPDATE_FREQ 5
 
 
 
@@ -442,6 +447,7 @@ main (void)
     static uint power_sleep_count = 0;
     static uint radio_tx_ticks = 0;
     static uint radio_rx_ticks = 0;
+    static uint motor_update_ticks = 0;
     
     // pacer_init(PACER_RATE);
 
@@ -625,12 +631,23 @@ main (void)
                     if (radio_listning) {
                         // printf("try read\n");
                         // delay_ms(20);
-                        if (nrf24_read (nrf, buffer, sizeof (buffer)))
+                        uint8_t rx_Bytes;
+
+                        rx_Bytes = nrf24_read (nrf, buffer, sizeof (buffer))
+
+                        if (rx_Bytes != 0)
                         {
+                            int res = {0, 0, 0};
+
                             // pio_output_set (LED_INFO_PIO, 0);
                             printf ("RX: %s\n", buffer);
                             // delay_ms(50);
                             pio_output_set (LED_INFO_PIO, 0);
+
+                            if (res[2] == 1) { // request bumper state => 'f' (res[2] = 1 )
+                                request_bumper_state = 1;
+                            } 
+                            
                         }
                         else
                         {
@@ -647,7 +664,37 @@ main (void)
                         radio_listning = 1;
                     }
 
-                    
+                    uint8_t rx_bytes;  
+
+        //         int* res;
+
+        //         rx_bytes = nrf24_read (nrf, rx_buffer, RADIO_PAYLOAD_SIZE);
+
+        //         if (rx_bytes != 0)
+        //         {
+        //             rx_buffer[rx_bytes] = 0;
+        //             printf ("%s\n", rx_buffer);
+        //             res = StringToInt(rx_buffer, 2);
+        //             printf("= %d %d\n", res[0], res[1]);
+        //             pio_output_toggle (LED_INFO_PIO);
+        //             left_motor_control(res[0] * 10);
+        //             right_motor_control(res[1] * 10);
+        //         }
+                }
+
+                //----------------------------------------------------------------------------------------
+                // motor speed update
+                //----------------------------------------------------------------------------------------
+                motor_update_ticks++;
+
+                if (motor_update_ticks >= (SYSCLOCK_HZ /MOTOR_SPEED_UPDATE_FREQ)) {
+                    if (bumper_flag) {
+                        left_motor_control(0);
+                        right_motor_control(0);
+                    } else {
+                        left_motor_control(left_motor_speed);
+                        right_motor_control(right_motor_speed);
+                    }
                 }
             }
 
