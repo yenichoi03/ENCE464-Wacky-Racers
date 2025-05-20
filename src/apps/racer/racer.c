@@ -213,220 +213,25 @@ void initialise_sysclock_handeling(void) {
 static void heartbeat (void)
 {
     
-    static uint ticks = 0;
-    static uint sleep_ticks = 0;
-    static uint LED_flash_ticks = 0;
-    static uint LED_signal_ticks = 0;
-    static uint LED_tape_ticks = 0;
-    static uint batt_tick = 0;
-    static uint bumper_pause_count = 0;
 
-    static uint power_sleep_count = 0;
-    static uint radio_tx_ticks = 0;
-    static uint radio_rx_ticks = 0;
+    static uint sleep_mode_ticks = 0;
 
     // static char rx_buffer[RADIO_PAYLOAD_SIZE + 1];
     // static char tx_buffer[RADIO_PAYLOAD_SIZE + 1];
 
     // update tick counter
-    ticks++;
-    sleep_ticks++;
 
-    if (sleep_ticks >= SYSCLOCK_HZ / SLEEP_REQ_CHECK_FREQ) {
+    sleep_mode_ticks++;
+
+    if (sleep_mode_ticks >= SYSCLOCK_HZ / SLEEP_REQ_CHECK_FREQ) {
 
         // check wether sleep mode has been enabled
         sleep_button_check(&sleep_flag, &sleep_button_press_flag, &sleep_button_relesed, sleep_mode_enable, sleep_mode_disable);
 
         //re-set sleep mode ticks
-        sleep_ticks = 0;
+        sleep_mode_ticks = 0;
     }
-        
-
-//---------------------------------------------------------------------------------------------------------------------------random
-
-    // pio_output_low(LED_STATUS_PIO);
-
-    LED_tape_ticks++;
-
-
-
-    //----------------------------------------------------------------
-    // if sleep is selected halt program
-    if (sleep_flag) {
-        return;
-    }
-
-    LED_signal_ticks++;
-    batt_tick++;
-    
-
-    //----------------------------------------------------------------------------------------
-    //increment paused period for bumper contact
-    //----------------------------------------------------------------------------------------
-    if (bumper_flag) {
-        if (bumper_pause_count >= (SLEEP_PERIOD * SYSCLOCK_HZ) / 2) {
-            bumper_pause_count = 0;
-            bumper_flag = 0;
-            set_all_LED(0);
-        }
-        bumper_pause_count++;
-    }
-
-
-    //----------------------------------------------------------------------------------------
-    //check battery voltage level
-    //----------------------------------------------------------------------------------------
-
-    if (batt_tick >= SYSCLOCK_HZ/ BATT_VOLTAGE_CHECK_FREQ) {
-
-        batt_tick = 0;
-
-        // checks there is sufficient battery voltage
-        check_batt_voltage(dissable_high_power_draw, enable_high_power_draw, &adc, &power_insuffisient_flag, &previous_power_state); 
-    }
-
-    //----------------------------------------------------------------------------------------
-    // check for bumper collision
-    //----------------------------------------------------------------------------------------
-
-    if (ticks >= SYSCLOCK_HZ/ BUMPER_CHECK_FREQ) {
-        
-         
-        check_bumper_collision(&bumper_flag);//, tx_buffer, sizeof(tx_buffer));
-        
-        
-        
-        // snprintf (tx_buffer, sizeof(tx_buffer), "T\r\n");
-
-        
-      
-
-
-    }
-
-    radio_tx_ticks++;
-    radio_rx_ticks++;
-
-    if (radio_tx_ticks >= SYSCLOCK_HZ / RADIO_TRANSMIT_FREQ) {
-
-        radio_tx_ticks = 0;
-
-        char tx_buffer[RADIO_PAYLOAD_SIZE + 1];
-
-        // check_bumper_collision(&bumper_flag, tx_buffer, sizeof(tx_buffer));
-        if (bumper_flag) {
-            //pio_output_high (LED_ERROR_PIO);
-            //*bumper_flag = 1;
-            snprintf (tx_buffer, sizeof(tx_buffer), "T\r\n");
-        } else {
-            // pio_output_low(LED_ERROR_PIO);
-            // *bumper_flag = 0;
-            snprintf (tx_buffer, sizeof(tx_buffer), "F\r\n");
-        }
-
-        snprintf (tx_buffer, sizeof(tx_buffer), "T\r\n");
-
-
-        if (!nrf24_write (nrf, tx_buffer, RADIO_PAYLOAD_SIZE)) {
-            // pio_config_set (LED_ERROR_PIO, PIO_OUTPUT_LOW);
-            // delay_ms(20); 
-            // pio_config_set (LED_ERROR_PIO, PIO_OUTPUT_HIGH);
-        }
-        
-    }
-
-    if (radio_rx_ticks >= SYSCLOCK_HZ / RADIO_RECEVE_FREQ) {
-        
-        radio_rx_ticks = 0;
-
-        char rx_buffer[RADIO_PAYLOAD_SIZE + 1];
-        
-        uint8_t rx_bytes;  
-
-        int* res;
-
-        rx_bytes = nrf24_read (nrf, rx_buffer, RADIO_PAYLOAD_SIZE);
-
-        if (rx_bytes != 0)
-        {
-            rx_buffer[rx_bytes] = 0;
-            printf ("%s\n", rx_buffer);
-            res = StringToInt(rx_buffer, 2);
-            printf("= %d %d\n", res[0], res[1]);
-            pio_output_toggle (LED_INFO_PIO);
-            left_motor_control(res[0] * 10);
-            right_motor_control(res[1] * 10);
-        }
-
-        char buffer[RADIO_PAYLOAD_SIZE + 1];  
-    }
-    
-
-    //----------------------------------------------------------------------------------------
-    // flash signal LEDS
-    //----------------------------------------------------------------------------------------
-
-    if (LED_signal_ticks >= SYSCLOCK_HZ / LED_FREQ) {
-        //reset flag
-        LED_signal_ticks = 0;
-        LED_display_status(power_insuffisient_flag, bumper_flag);
-    }
-
-
-    //----------------------------------------------------------------------------------------
-    // check the radio channel
-    //----------------------------------------------------------------------------------------
-    if (ticks >= SYSCLOCK_HZ / RADIO_CHANNEL_CHECK_FREQ) {
-        //
-        uint8_t sel_channel = 0;
-
-        // find the selected user chanel
-        sel_channel = read_radio_channel_select();
-        if (current_channel != sel_channel) {
-            current_channel = sel_channel; //----------------------------do later-----------------------
-            radio_change_channel(nrf, current_channel);
-        }
-    }
-
-    //----------------------------------------------------------------------------------------
-    // flash normal LED
-    //----------------------------------------------------------------------------------------
-    if ((!power_insuffisient_flag) && (!bumper_flag)) {
-
-        LED_flash_ticks++;
-
-        if (LED_flash_ticks >= SYSCLOCK_HZ / LED_FLASH_RATE / 2)
-        {
-            LED_flash_ticks = 0;
-
-            /* Toggle LED.  */
-            pio_output_toggle (LED_STATUS_PIO);
-        }
-    } else if (power_insuffisient_flag) {
-        pio_output_high(LED_STATUS_PIO);
-    }
-
-
-
-    //----------------------------------------------------------------
-    // check power state
-    if (power_insuffisient_flag) {
-        return;
-    }
-
-    if (LED_tape_ticks >= (SYSCLOCK_HZ / LED_TAPE_UPDATE_FREQ) / 2 ) {
-
-        
-        LED_tape_ticks = 0;
-
-
-        set_led_buffer(led_tape);
-        
-    }
-
-
-
-        
+                
 }
    
    
@@ -520,8 +325,7 @@ int get_radio_channel(void) {
 
 
 
-int
-main (void)
+int main (void)
 {
     //adc container
     // adc_cfg_t adc_cfg;
@@ -561,15 +365,228 @@ main (void)
     initialise_racer(&adc_cfg, &adc, nrf); 
 
     
-    
+    static uint ticks = 0;
+    static uint sleep_ticks = 0;
+    static uint LED_flash_ticks = 0;
+    static uint LED_signal_ticks = 0;
+    static uint LED_tape_ticks = 0;
+    static uint batt_tick = 0;
+    static uint bumper_pause_count = 0;
+
+    static uint power_sleep_count = 0;
+    static uint radio_tx_ticks = 0;
+    static uint radio_rx_ticks = 0;
 
 
     while (1)
     {
         // turn off CPU clock while waiting for an sysclock interrupt, 
-        cpu_wfi ();
+        
+        if (sleep_flag) {
+            cpu_wfi ();
+        } else {
 
 
+        // static char rx_buffer[RADIO_PAYLOAD_SIZE + 1];
+        // static char tx_buffer[RADIO_PAYLOAD_SIZE + 1];
+
+        // update tick counter
+        ticks++;
+        sleep_ticks++;
+
+        if (sleep_ticks >= SYSCLOCK_HZ / SLEEP_REQ_CHECK_FREQ) {
+
+            // check wether sleep mode has been enabled
+            sleep_button_check(&sleep_flag, &sleep_button_press_flag, &sleep_button_relesed, sleep_mode_enable, sleep_mode_disable);
+
+            //re-set sleep mode ticks
+            sleep_ticks = 0;
+        }
+            
+
+    //---------------------------------------------------------------------------------------------------------------------------random
+
+        // pio_output_low(LED_STATUS_PIO);
+
+        LED_tape_ticks++;
+
+
+
+        //----------------------------------------------------------------
+        // if sleep is selected halt program
+        
+
+        LED_signal_ticks++;
+        batt_tick++;
+        
+
+        //----------------------------------------------------------------------------------------
+        //increment paused period for bumper contact
+        //----------------------------------------------------------------------------------------
+        if (bumper_flag) {
+            if (bumper_pause_count >= (SLEEP_PERIOD * SYSCLOCK_HZ) / 2) {
+                bumper_pause_count = 0;
+                bumper_flag = 0;
+                set_all_LED(0);
+            }
+            bumper_pause_count++;
+        }
+
+
+        //----------------------------------------------------------------------------------------
+        //check battery voltage level
+        //----------------------------------------------------------------------------------------
+
+        if (batt_tick >= SYSCLOCK_HZ/ BATT_VOLTAGE_CHECK_FREQ) {
+
+            batt_tick = 0;
+
+            // checks there is sufficient battery voltage
+            check_batt_voltage(dissable_high_power_draw, enable_high_power_draw, &adc, &power_insuffisient_flag, &previous_power_state); 
+        }
+
+        //----------------------------------------------------------------------------------------
+        // check for bumper collision
+        //----------------------------------------------------------------------------------------
+
+        if (ticks >= SYSCLOCK_HZ/ BUMPER_CHECK_FREQ) {
+            
+            
+            check_bumper_collision(&bumper_flag);//, tx_buffer, sizeof(tx_buffer));
+            
+            
+            
+            // snprintf (tx_buffer, sizeof(tx_buffer), "T\r\n");
+
+            
+        
+
+
+        }
+
+        radio_tx_ticks++;
+        radio_rx_ticks++;
+
+        if (radio_tx_ticks >= SYSCLOCK_HZ / RADIO_TRANSMIT_FREQ) {
+
+            radio_tx_ticks = 0;
+
+            char tx_buffer[RADIO_PAYLOAD_SIZE + 1];
+
+            // check_bumper_collision(&bumper_flag, tx_buffer, sizeof(tx_buffer));
+            if (bumper_flag) {
+                //pio_output_high (LED_ERROR_PIO);
+                //*bumper_flag = 1;
+                snprintf (tx_buffer, sizeof(tx_buffer), "T\r\n");
+                printf("state: T");
+            } else {
+                // pio_output_low(LED_ERROR_PIO);
+                // *bumper_flag = 0;
+                snprintf (tx_buffer, sizeof(tx_buffer), "F\r\n");
+                printf("state: F");
+            }
+
+            snprintf (tx_buffer, sizeof(tx_buffer), "T\r\n");
+            printf("send\n");
+
+
+            if (!nrf24_write (nrf, tx_buffer, RADIO_PAYLOAD_SIZE)) {
+                // pio_config_set (LED_ERROR_PIO, PIO_OUTPUT_LOW);
+                // delay_ms(20); 
+                // pio_config_set (LED_ERROR_PIO, PIO_OUTPUT_HIGH);
+            }
+            
+        }
+
+        if (radio_rx_ticks >= SYSCLOCK_HZ / RADIO_RECEVE_FREQ) {
+            
+            radio_rx_ticks = 0;
+
+            char rx_buffer[RADIO_PAYLOAD_SIZE + 1];
+            
+            uint8_t rx_bytes;  
+
+            int* res;
+
+            rx_bytes = nrf24_read (nrf, rx_buffer, RADIO_PAYLOAD_SIZE);
+
+            if (rx_bytes != 0)
+            {
+                rx_buffer[rx_bytes] = 0;
+                printf ("%s\n", rx_buffer);
+                res = StringToInt(rx_buffer, 2);
+                printf("= %d %d\n", res[0], res[1]);
+                pio_output_toggle (LED_INFO_PIO);
+                left_motor_control(res[0] * 10);
+                right_motor_control(res[1] * 10);
+            }
+
+            char buffer[RADIO_PAYLOAD_SIZE + 1];  
+        }
+        
+
+        //----------------------------------------------------------------------------------------
+        // flash signal LEDS
+        //----------------------------------------------------------------------------------------
+
+        if (LED_signal_ticks >= SYSCLOCK_HZ / LED_FREQ) {
+            //reset flag
+            LED_signal_ticks = 0;
+            LED_display_status(power_insuffisient_flag, bumper_flag);
+        }
+
+
+        //----------------------------------------------------------------------------------------
+        // check the radio channel
+        //----------------------------------------------------------------------------------------
+        if (ticks >= SYSCLOCK_HZ / RADIO_CHANNEL_CHECK_FREQ) {
+            //
+            uint8_t sel_channel = 0;
+
+            // find the selected user chanel
+            sel_channel = read_radio_channel_select();
+            if (current_channel != sel_channel) {
+                current_channel = sel_channel; //----------------------------do later-----------------------
+                radio_change_channel(nrf, current_channel);
+            }
+        }
+
+        //----------------------------------------------------------------------------------------
+        // flash normal LED
+        //----------------------------------------------------------------------------------------
+        if ((!power_insuffisient_flag) && (!bumper_flag)) {
+
+            LED_flash_ticks++;
+
+            if (LED_flash_ticks >= SYSCLOCK_HZ / LED_FLASH_RATE / 2)
+            {
+                LED_flash_ticks = 0;
+
+                /* Toggle LED.  */
+                pio_output_toggle (LED_STATUS_PIO);
+            }
+        } else if (power_insuffisient_flag) {
+            pio_output_high(LED_STATUS_PIO);
+        }
+
+
+
+        //----------------------------------------------------------------
+        // check power state
+        if (power_insuffisient_flag) {
+            return;
+        }
+
+        if (LED_tape_ticks >= (SYSCLOCK_HZ / LED_TAPE_UPDATE_FREQ) / 2 ) {
+
+            
+            LED_tape_ticks = 0;
+
+
+            set_led_buffer(led_tape);
+            
+        }
+}
 
 
 
