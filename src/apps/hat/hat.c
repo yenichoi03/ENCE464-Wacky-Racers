@@ -29,7 +29,7 @@
 #define PACER_HZ 20
 
 /* VOLTAGE CHECK */ 
-#define V_CHECK_ADC_THRESHOLD 2465
+#define V_CHECK_ADC_THRESHOLD 2400
 
 /* RADIO */
 #define RADIO_ADDRESS 0x0123456889LL
@@ -85,7 +85,6 @@ void buzzer_play(pwm_t pwm)
 /*******************************************
  *      Voltage Check Section
  *******************************************/
-
 static const adc_cfg_t adc_cfg =
 {
     .bits = 12,
@@ -132,43 +131,17 @@ Motor accl_calculate_duty_cyles(int acc_x, int acc_y)
     return result;
 }
 
-adxl345_t *adxl345_init (twi_t twi, twi_slave_addr_t addr)
-{
-    uint8_t response;
-
-    adxl345_t *dev = &_static_adxl345;
-    dev->addr = addr;
-    dev->twi = twi;
-
-    /* Check the device ID.  */
-    response = adxl345_read (dev, ADXL345_DEVID);
-
-    if (response != 0xE5)
-        return 0;
-
-    /* Set stream mode.  */
-    adxl345_write (dev, ADXL345_FIFO_CTL, 0x80);
-
-    /* Enable measurements.  */
-    adxl345_write (dev, ADXL345_POWER_CTL, 0x08);
-
-    /* Set full range with 4 mg/LSB.  */
-    adxl345_write (dev, ADXL345_DATA_FORMAT, 0x08);
-
-    return dev;
-}
-
 /* I JUST WROTE THESE, MAY NEED TO DOUBLE CHECK BEFORE TESTING! */
-void accl_sleep(adxl345_t *dev) {
-    adxl345_write (dev, ADXL345_POWER_CTL, 0x04); // Sleep mode
-    return dev;
-}
+// void accl_sleep(adxl345_t *dev) {
+//     adxl345_write (dev, ADXL345_POWER_CTL, 0x04); // Sleep mode
+//     return dev;
+// }
 
-void accl__measure(adxl345_t *dev) {
-    adxl345_write (dev, ADXL345_POWER_CTL, 0x00); // Standby mode
-    adxl345_write (dev, ADXL345_POWER_CTL, 0x03); // Measure mode
-    return dev; 
-}
+// void accl__measure(adxl345_t *dev) {
+//     adxl345_write (dev, ADXL345_POWER_CTL, 0x00); // Standby mode
+//     adxl345_write (dev, ADXL345_POWER_CTL, 0x03); // Measure mode
+//     return dev; 
+// }
 
 
 /*******************************************
@@ -189,7 +162,8 @@ int get_radio_channel(void) {
     }
     else if (pio_input_get(RADIO_CHANNEL_4)) {
         radio_channel = 4;
-    } else {
+    } 
+    else {
         radio_channel = 0;
     }
     
@@ -205,34 +179,37 @@ int ledCount = 0;
 
 void enable_LED_tape(ledbuffer_t *leds) {
     
-    if (ledCount++ == NUM_LEDS)
-    {
-        
-        // wait for a revolution
-        ledbuffer_clear(leds);
+    ledbuffer_clear(leds);
 
-        ledbuffer_set(leds, 0, 255, 29, 0); // Orange Red 
-        ledbuffer_set(leds, 1, 255, 29, 0); // Orange Red
-        ledbuffer_set(leds, 2, 100, 186, 0); // Green
-        ledbuffer_set(leds, 3, 100, 186, 0); // Green
-        ledbuffer_set(leds, 4, 0, 164, 239); // Blue
-        ledbuffer_set(leds, 5, 0, 164, 239); // Blue
-        ledbuffer_set(leds, 6, 180, 180, 0); // Yellow
-        ledbuffer_set(leds, 7, 180, 180, 0); // Yellow
+    // Orange Red 
+    ledbuffer_set(leds, 0, 255, 29, 0); 
+    ledbuffer_set(leds, 1, 255, 29, 0);
+    ledbuffer_set(leds, 2, 255, 29, 0);
+    ledbuffer_set(leds, 3, 255, 29, 0);
+    ledbuffer_set(leds, 4, 255, 29, 0);
+    ledbuffer_set(leds, 5, 255, 29, 0);
 
-        ledbuffer_set(leds, 11, 255, 29, 0); // Orange Red
-        ledbuffer_set(leds, 12, 255, 29, 0); // Orange Red
-        ledbuffer_set(leds, 13, 100, 186, 0); // Green
-        ledbuffer_set(leds, 14, 100, 186, 0); // Green
-        ledbuffer_set(leds, 15, 0, 164, 239); // Blue
-        ledbuffer_set(leds, 16, 0, 164, 239); // Blue
-        ledbuffer_set(leds, 17, 180, 180, 0); // Yellow
-        ledbuffer_set(leds, 18, 180, 180, 0); // Yellow
-    
-        ledCount = 0;
-    }
-    ledbuffer_write (leds);
-    // ledbuffer_advance (leds, 2);
+    // Green
+    ledbuffer_set(leds, 6, 100, 186, 0);
+    ledbuffer_set(leds, 7, 100, 186, 0); 
+    ledbuffer_set(leds, 8, 100, 186, 0);
+    ledbuffer_set(leds, 9, 100, 186, 0);
+    ledbuffer_set(leds, 10, 100, 186, 0);
+
+    // Blue
+    ledbuffer_set(leds, 11, 0, 164, 239);
+    ledbuffer_set(leds, 12, 0, 164, 239);
+    ledbuffer_set(leds, 13, 0, 164, 239);
+    ledbuffer_set(leds, 14, 0, 164, 239);
+    ledbuffer_set(leds, 15, 0, 164, 239); 
+
+    // Yellow
+    ledbuffer_set(leds, 16, 200, 180, 0);
+    ledbuffer_set(leds, 17, 200, 180, 0); 
+    ledbuffer_set(leds, 18, 200, 180, 0);
+    ledbuffer_set(leds, 19, 200, 180, 0);
+    ledbuffer_set(leds, 20, 200, 180, 0); 
+    ledbuffer_set(leds, 21, 200, 180, 0);
 }
 
 
@@ -359,12 +336,11 @@ int main(void)
                 printf("ERROR: failed to read acceleration and transmit to radio\n");
             }
         }
-
         nrf24_write(nrf, bufferTx, RADIO_PAYLOAD_SIZE);
 
         /* Radio Task Reciever & Buzzer Task*/
         uint8_t bytes;
-
+        
         bytes = nrf24_read (nrf, bufferRx, RADIO_PAYLOAD_SIZE);
         if (bytes != 0)
         {
@@ -376,11 +352,14 @@ int main(void)
                 printf("Response: Bumper Hit!\n");
                 buzzer_play(pwm1);
             }
+        } else {
+            printf("Recieved None.\n");
         }
 
-        /* Voltage Check Task */
+        /* Voltage Check & LED Task */
         uint16_t data[1];
         adc_read(adc, data, sizeof (data));
+        printf("ADC: %d\n", data[0]);
         if (data[0] < V_CHECK_ADC_THRESHOLD){
             pio_output_high(LED_STATUS_PIO);
             pio_output_toggle (LED_ERROR_PIO);
@@ -392,14 +371,12 @@ int main(void)
         }
 
         /* LED Task*/
-
         if (lowPowerMode){
             ledbuffer_clear(leds);
-            ledbuffer_write(leds);
         } else {
             enable_LED_tape(leds);
         }
-  
+        ledbuffer_write (leds);
 
     }
 }

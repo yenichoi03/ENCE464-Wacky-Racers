@@ -67,6 +67,6 @@
 #define LEDTAPE_PIO PA8_PIO
 
 /* Buzzer */
-#define BUZZER_PWM_PIO PA8_PIO
+#define BUZZER_PWM_PIO PA1_PIO
 
 #endif /* TARGET_H  */
