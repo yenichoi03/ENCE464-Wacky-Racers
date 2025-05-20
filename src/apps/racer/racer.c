@@ -637,16 +637,23 @@ main (void)
 
                         if (rx_Bytes != 0)
                         {
-                            int res[] = {0, 0, 0};
+                            int result_int[] = {0, 0, 0};
 
                             // pio_output_set (LED_INFO_PIO, 0);
                             printf ("RX: %s\n", buffer);
                             // delay_ms(50);
+                            // buffer[rx_bytes] = 0;
+
+                            StringToInt(buffer, result_int, 2);
+
+                            left_motor_speed = result_int[0];
+                            right_motor_speed = result_int[1];
+
                             pio_output_set (LED_INFO_PIO, 0);
 
-                            if (res[2] == 1) { // request bumper state => 'f' (res[2] = 1 )
-                                request_bumper_state = 1;
-                            } 
+                            // if (res[2] == 1) { // request bumper state => 'f' (res[2] = 1 )
+                            //     request_bumper_state = 1;
+                            // } 
                             
                         }
                         else
