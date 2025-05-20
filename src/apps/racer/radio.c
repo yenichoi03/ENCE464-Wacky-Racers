@@ -78,7 +78,7 @@
 int* StringToInt(char* ptr, int size)
 {
     int count = 0;
-    int* result = (int*)malloc(size * sizeof(int));
+    int* result = (int*)calloc(size,  sizeof(int));
 
     int neg_flag = 0;
     int read_flag = 0;

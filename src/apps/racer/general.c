@@ -69,34 +69,34 @@ void initialise_adc(adc_cfg_t *adc_cfg, adc_t *adc) {
 }
 
 
-void check_batt_voltage(void (*lv_handle_func)(void), void (*hv_handle_func)(void), adc_t *adc, int *power_insuffisient_flag, int *previous_power_state) {
+// void check_batt_voltage(void (*lv_handle_func)(void), void (*hv_handle_func)(void), adc_t *adc, int *power_insuffisient_flag, int *previous_power_state) {
 
-    //data to store adc reading in
-    uint16_t data[1];
+//     //data to store adc reading in
+//     uint16_t data[1];
 
     
-    adc_read (*adc, data, sizeof(data));
+//     adc_read (*adc, data, sizeof(data));
 
-    //checks that there is sufficient battery voltage (>= 5V)
-    if (data[0] <= V_CHECK_ADC_THRESHOLD) {
-        *power_insuffisient_flag = 1;
-        printf("LOW POWER %d", *power_insuffisient_flag);
-        dissable_high_power_draw();
-        if (*previous_power_state == 1) {
-            *previous_power_state = 0;
-            dissable_high_power_draw();
-        }    
-    } else {
-        *power_insuffisient_flag = 0;
-        enable_high_power_draw();
-        if (*previous_power_state == 0) {
-            *previous_power_state = 1;
-            pio_output_high(LED_ERROR_PIO);
-            enable_high_power_draw();
-        }
-    }
+//     //checks that there is sufficient battery voltage (>= 5V)
+//     if (data[0] <= V_CHECK_ADC_THRESHOLD) {
+//         *power_insuffisient_flag = 1;
+//         printf("LOW POWER %d", *power_insuffisient_flag);
+//         dissable_high_power_draw();
+//         if (*previous_power_state == 1) {
+//             *previous_power_state = 0;
+//             dissable_high_power_draw();
+//         }    
+//     } else {
+//         *power_insuffisient_flag = 0;
+//         enable_high_power_draw();
+//         if (*previous_power_state == 0) {
+//             *previous_power_state = 1;
+//             pio_output_high(LED_ERROR_PIO);
+//             enable_high_power_draw();
+//         }
+//     }
 
-}
+// }
 
 
 

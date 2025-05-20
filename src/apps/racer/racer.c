@@ -50,8 +50,9 @@
 #define RADIO_CHANNEL_3 3
 #define RADIO_CHANNEL_4 4
 //delete later
-#define RADIO_ADDRESS 0x0123456889LL//0x0123456789LL//0x0123456889LL
-
+// #define RADIO_ADDRESS 0x0123456889LL
+#define RADIO_ADDRESS 0x0123456789LL
+#define RADIO_CHANNEL  4
 
 // #define RADIO_CHANNEL 5
 // #define RADIO_ADDRESS 0x0123456789LL
@@ -144,6 +145,37 @@ void enable_high_power_draw(void){
     pio_config_set (RADIO_POWER_ENABLE_PIO, PIO_OUTPUT_HIGH);
 
 }
+
+void check_batt_voltage(void (*lv_handle_func)(void), void (*hv_handle_func)(void), adc_t *adc, int *power_insuffisient_flag, int *previous_power_state) {
+
+    //data to store adc reading in
+    uint16_t data[1];
+
+    
+    adc_read (*adc, data, sizeof(data));
+
+    //checks that there is sufficient battery voltage (>= 5V)
+    if (data[0] <= V_CHECK_ADC_THRESHOLD) {
+        *power_insuffisient_flag = 1;
+        printf("LOW POWER %d\n", *power_insuffisient_flag);
+        dissable_high_power_draw();
+        if (*previous_power_state == 1) {
+            *previous_power_state = 0;
+            dissable_high_power_draw();
+        }    
+    } else {
+        *power_insuffisient_flag = 0;
+        enable_high_power_draw();
+        if (*previous_power_state == 0) {
+            *previous_power_state = 1;
+            pio_output_high(LED_ERROR_PIO);
+            enable_high_power_draw();
+        }
+    }
+
+}
+
+
 void sleep_mode_enable(void) {
 
     //dissable all high power devices
@@ -235,14 +267,6 @@ static void heartbeat (void)
 }
    
    
-   
-
-
-
-
-
-
-
 void initialise_racer(adc_cfg_t *adc_cfg, adc_t *adc, nrf24_t *nrf)
 {
 
@@ -304,25 +328,11 @@ void initialise_racer(adc_cfg_t *adc_cfg, adc_t *adc, nrf24_t *nrf)
 }
 
 
-
-
-
-
-
-
-
-
-
-
-
-
 //--------------------------------------------------------------------------------do later-------------------------------------
 int get_radio_channel(void) {
     pio_config_set(RADIO_CE_PIO, PIO_OUTPUT_HIGH);
     return 1;
 }
-
-
 
 
 int main (void)
@@ -345,7 +355,7 @@ int main (void)
     };
     nrf24_cfg_t nrf24_cfg =
     {
-        .channel = 1,
+        .channel = RADIO_CHANNEL,
         .address = RADIO_ADDRESS,
         .payload_size = RADIO_PAYLOAD_SIZE,
         .ce_pio = RADIO_CE_PIO,
@@ -377,49 +387,31 @@ int main (void)
     static uint radio_tx_ticks = 0;
     static uint radio_rx_ticks = 0;
 
+    int* res;
 
     while (1)
     {
         // turn off CPU clock while waiting for an sysclock interrupt, 
-        
         if (sleep_flag) {
             cpu_wfi ();
-        } else {
-
-
-        // static char rx_buffer[RADIO_PAYLOAD_SIZE + 1];
-        // static char tx_buffer[RADIO_PAYLOAD_SIZE + 1];
+        } 
 
         // update tick counter
         ticks++;
         sleep_ticks++;
 
         if (sleep_ticks >= SYSCLOCK_HZ / SLEEP_REQ_CHECK_FREQ) {
-
             // check wether sleep mode has been enabled
             sleep_button_check(&sleep_flag, &sleep_button_press_flag, &sleep_button_relesed, sleep_mode_enable, sleep_mode_disable);
 
             //re-set sleep mode ticks
             sleep_ticks = 0;
         }
-            
-
-    //---------------------------------------------------------------------------------------------------------------------------random
-
-        // pio_output_low(LED_STATUS_PIO);
 
         LED_tape_ticks++;
-
-
-
-        //----------------------------------------------------------------
-        // if sleep is selected halt program
-        
-
         LED_signal_ticks++;
         batt_tick++;
         
-
         //----------------------------------------------------------------------------------------
         //increment paused period for bumper contact
         //----------------------------------------------------------------------------------------
@@ -431,7 +423,6 @@ int main (void)
             }
             bumper_pause_count++;
         }
-
 
         //----------------------------------------------------------------------------------------
         //check battery voltage level
@@ -448,81 +439,63 @@ int main (void)
         //----------------------------------------------------------------------------------------
         // check for bumper collision
         //----------------------------------------------------------------------------------------
-
         if (ticks >= SYSCLOCK_HZ/ BUMPER_CHECK_FREQ) {
-            
-            
             check_bumper_collision(&bumper_flag);//, tx_buffer, sizeof(tx_buffer));
-            
-            
-            
-            // snprintf (tx_buffer, sizeof(tx_buffer), "T\r\n");
-
-            
-        
-
-
         }
 
-        radio_tx_ticks++;
-        radio_rx_ticks++;
 
-        if (radio_tx_ticks >= SYSCLOCK_HZ / RADIO_TRANSMIT_FREQ) {
+        // radio_tx_ticks++;
+        // radio_rx_ticks++;
+        // if (radio_tx_ticks >= SYSCLOCK_HZ / RADIO_TRANSMIT_FREQ) {
+        //     radio_tx_ticks = 0;
+        //     char tx_buffer[RADIO_PAYLOAD_SIZE + 1];
+        //     // check_bumper_collision(&bumper_flag, tx_buffer, sizeof(tx_buffer));
+        //     if (bumper_flag) {
+        //         //pio_output_high (LED_ERROR_PIO);
+        //         //*bumper_flag = 1;
+        //         snprintf (tx_buffer, sizeof(tx_buffer), "T\r\n");
+        //         printf("state: T");
+        //     } else {
+        //         // pio_output_low(LED_ERROR_PIO);
+        //         // *bumper_flag = 0;
+        //         snprintf (tx_buffer, sizeof(tx_buffer), "F\r\n");
+        //         printf("state: F");
+        //     }
 
-            radio_tx_ticks = 0;
-
-            char tx_buffer[RADIO_PAYLOAD_SIZE + 1];
-
-            // check_bumper_collision(&bumper_flag, tx_buffer, sizeof(tx_buffer));
-            if (bumper_flag) {
-                //pio_output_high (LED_ERROR_PIO);
-                //*bumper_flag = 1;
-                snprintf (tx_buffer, sizeof(tx_buffer), "T\r\n");
-                printf("state: T");
-            } else {
-                // pio_output_low(LED_ERROR_PIO);
-                // *bumper_flag = 0;
-                snprintf (tx_buffer, sizeof(tx_buffer), "F\r\n");
-                printf("state: F");
-            }
-
-            snprintf (tx_buffer, sizeof(tx_buffer), "T\r\n");
-            printf("send\n");
+        //     snprintf (tx_buffer, sizeof(tx_buffer), "T\r\n");
+        //     printf("send\n");
 
 
-            if (!nrf24_write (nrf, tx_buffer, RADIO_PAYLOAD_SIZE)) {
-                // pio_config_set (LED_ERROR_PIO, PIO_OUTPUT_LOW);
-                // delay_ms(20); 
-                // pio_config_set (LED_ERROR_PIO, PIO_OUTPUT_HIGH);
-            }
+        //     if (!nrf24_write (nrf, tx_buffer, RADIO_PAYLOAD_SIZE)) {
+        //         // pio_config_set (LED_ERROR_PIO, PIO_OUTPUT_LOW);
+        //         // delay_ms(20); 
+        //         // pio_config_set (LED_ERROR_PIO, PIO_OUTPUT_HIGH);
+        //     }
             
-        }
+        // }
 
-        if (radio_rx_ticks >= SYSCLOCK_HZ / RADIO_RECEVE_FREQ) {
+        // if (radio_rx_ticks >= SYSCLOCK_HZ / RADIO_RECEVE_FREQ) {
             
             radio_rx_ticks = 0;
 
             char rx_buffer[RADIO_PAYLOAD_SIZE + 1];
-            
             uint8_t rx_bytes;  
 
-            int* res;
-
             rx_bytes = nrf24_read (nrf, rx_buffer, RADIO_PAYLOAD_SIZE);
-
             if (rx_bytes != 0)
             {
                 rx_buffer[rx_bytes] = 0;
                 printf ("%s\n", rx_buffer);
-                res = StringToInt(rx_buffer, 2);
-                printf("= %d %d\n", res[0], res[1]);
-                pio_output_toggle (LED_INFO_PIO);
-                left_motor_control(res[0] * 10);
-                right_motor_control(res[1] * 10);
+                // rx_buffer[rx_bytes] = 0;
+                // printf ("%s\n", rx_buffer);
+                // res = StringToInt(rx_buffer, 2);
+                // printf("= %d %d\n", res[0], res[1]);
+                // pio_output_toggle (LED_INFO_PIO);
+                // left_motor_control(res[0] * 10);
+                // right_motor_control(res[1] * 10);
             }
 
-            char buffer[RADIO_PAYLOAD_SIZE + 1];  
-        }
+        // }
         
 
         //----------------------------------------------------------------------------------------
@@ -540,9 +513,7 @@ int main (void)
         // check the radio channel
         //----------------------------------------------------------------------------------------
         if (ticks >= SYSCLOCK_HZ / RADIO_CHANNEL_CHECK_FREQ) {
-            //
             uint8_t sel_channel = 0;
-
             // find the selected user chanel
             sel_channel = read_radio_channel_select();
             if (current_channel != sel_channel) {
@@ -550,6 +521,7 @@ int main (void)
                 radio_change_channel(nrf, current_channel);
             }
         }
+
 
         //----------------------------------------------------------------------------------------
         // flash normal LED
@@ -569,75 +541,16 @@ int main (void)
             pio_output_high(LED_STATUS_PIO);
         }
 
-
-
         //----------------------------------------------------------------
         // check power state
-        if (power_insuffisient_flag) {
-            return;
-        }
-
+        // if (power_insuffisient_flag) {
+        //     continue;
+        // }
         if (LED_tape_ticks >= (SYSCLOCK_HZ / LED_TAPE_UPDATE_FREQ) / 2 ) {
-
-            
             LED_tape_ticks = 0;
-
-
             set_led_buffer(led_tape);
-            
         }
-}
-
-
-
-        // uint16_t data[1]; // moved
-
-        // checks there is sufficient battery voltage
-        // check_batt_voltage(dissable_high_power_draw, enable_high_power_draw, &adc, bumper_flag); 
-        // char rx_buffer[RADIO_PAYLOAD_SIZE + 1];
-        // char tx_buffer[RADIO_PAYLOAD_SIZE + 1];
-        // uint8_t rx_bytes;
-
-
-
-        
-
-        // rx_bytes = nrf24_read (nrf, rx_buffer, RADIO_PAYLOAD_SIZE);
-
-        // if (rx_bytes != 0)
-        // {
-        //     rx_buffer[rx_bytes] = 0;
-        //     printf ("%s\n", rx_buffer);
-        //     res = StringToInt(rx_buffer, 2);
-        //     printf("= %d %d\n", res[0], res[1]);
-        //     // pio_output_toggle (LED_STATUS_PIO);
-        //     left_motor_control(res[0] * 10);
-        //     right_motor_control(res[1] * 10);
-        // }
-
-
-        // check_bumper_collision(&bumper_flag, tx_buffer, sizeof(tx_buffer));
-
-        // radio_tx(nrf, tx_buffer);
-
-        
-
-// LED_INFO_PIO, 1);
-//         }
-
-
-        // uint16_t data[1];
-        // adc_read(adc, data, sizeof (data));
-        // if (data[0] < V_CHECK_ADC_THRESHOLD){
-        //     pio_output_toggle (LED_ERROR_PIO);
-        // } else {
-        //     pio_output_high (LED_ERROR_PIO);
-        // }
-        // // delay_ms(100);
-
-    }
-
-    return 0;
+        }
 
 
 }
