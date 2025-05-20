@@ -99,8 +99,8 @@ static bool radio_listning = 0;
 static bool request_bumper_state = 0;
 
 
-static int left_motor_speed = 0;
-static int right_motor_speed = 0;
+static int left_motor_speed = 200;
+static int right_motor_speed = 200;
 
 
 
@@ -633,11 +633,11 @@ main (void)
                         // delay_ms(20);
                         uint8_t rx_Bytes;
 
-                        rx_Bytes = nrf24_read (nrf, buffer, sizeof (buffer))
+                        rx_Bytes = nrf24_read (nrf, buffer, sizeof (buffer));
 
                         if (rx_Bytes != 0)
                         {
-                            int res = {0, 0, 0};
+                            int res[] = {0, 0, 0};
 
                             // pio_output_set (LED_INFO_PIO, 0);
                             printf ("RX: %s\n", buffer);
@@ -688,6 +688,9 @@ main (void)
                 motor_update_ticks++;
 
                 if (motor_update_ticks >= (SYSCLOCK_HZ /MOTOR_SPEED_UPDATE_FREQ)) {
+                    
+                    motor_update_ticks = 0;
+                    
                     if (bumper_flag) {
                         left_motor_control(0);
                         right_motor_control(0);

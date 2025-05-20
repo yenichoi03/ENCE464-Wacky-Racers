@@ -40,7 +40,7 @@
 
 
 
-int* StringToInt(char* ptr, int size);
+void StringToInt(char* ptr, int* result, int size);
 void radio_init(nrf24_t *nrf);
 void radio_tx(nrf24_t *nrf, char *tx_buffer);
 void radio_change_channel(nrf24_t *nrf, uint8_t channel);

@@ -74,7 +74,7 @@
 
 
 
-int* StringToInt(char* ptr, int* result, int size)
+void StringToInt(char* ptr, int* result, int size)
 {
     int count = 0;
     // int* result = (int*)malloc(size * sizeof(int));
