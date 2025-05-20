@@ -40,7 +40,7 @@ static const pwm_cfg_t left_pwm1_cfg =
 {
     .pio = MOTOR_LEFT1_PWM_PIO,
     .period = PWM_PERIOD_DIVISOR (PWM_FREQ_HZ),
-    .duty = PWM_DUTY_DIVISOR (PWM_FREQ_HZ, 50),
+    .duty = PWM_DUTY_DIVISOR (PWM_FREQ_HZ, 0), //50
     .align = PWM_ALIGN_LEFT,
     .polarity = PWM_POLARITY_HIGH,
     .stop_state = PIO_OUTPUT_LOW
@@ -62,7 +62,7 @@ static const pwm_cfg_t right_pwm1_cfg =
 {
     .pio = MOTOR_RIGHT1_PWM_PIO,
     .period = PWM_PERIOD_DIVISOR (PWM_FREQ_HZ),
-    .duty = PWM_DUTY_DIVISOR (PWM_FREQ_HZ, 50),
+    .duty = PWM_DUTY_DIVISOR (PWM_FREQ_HZ, 0), //50
     .align = PWM_ALIGN_LEFT,
     .polarity = PWM_POLARITY_HIGH,
     .stop_state = PIO_OUTPUT_LOW

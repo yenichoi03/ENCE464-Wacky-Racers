@@ -8,6 +8,10 @@
 #include "cpu.h"
 #include "sysclock.h"
 
+#include "delay.h"
+
+
+
 
 /* Define LED flash rate in Hz.  */
 #define LED_FLASH_RATE 2
@@ -39,6 +43,7 @@ main (void)
     /* Configure STATUS LED PIO as output and set high.  The LED should
        turn on if wired active-high.  */
     pio_config_set (LED_STATUS_PIO, PIO_OUTPUT_HIGH);
+    pio_config_set (LED_ERROR_PIO, PIO_OUTPUT_HIGH);
 
     sysclock_init ();
     /* Register heartbeat function to be periodically called every
@@ -50,5 +55,7 @@ main (void)
         /* This turns off CPU clock while waiting for an interrupt, in
            this case the sysclock interrupt.  This saves power.  */
         cpu_wfi ();
+        delay_ms(100);
+        pio_output_toggle (LED_ERROR_PIO);
     }
 }
