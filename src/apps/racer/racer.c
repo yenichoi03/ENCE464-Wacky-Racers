@@ -182,7 +182,7 @@ void sleep_mode_disable(void) {
 
 //Radio frequencies
 #define RADIO_RECEVE_FREQ 20
-#define RADIO_TRANSMIT_FREQ 5
+#define RADIO_TRANSMIT_FREQ 2
 #define RADIO_CHANNEL_CHECK_FREQ 2
 
 //peripheral frequencies
@@ -498,31 +498,31 @@ int main (void)
             
         }
 
-        // if (radio_rx_ticks >= PACER_RATE / RADIO_RECEVE_FREQ) {
+        if (radio_rx_ticks >= PACER_RATE / RADIO_RECEVE_FREQ) {
             
-        //     radio_rx_ticks = 0;
+            radio_rx_ticks = 0;
 
-        //     char rx_buffer[RADIO_PAYLOAD_SIZE + 1];
+            char rx_buffer[RADIO_PAYLOAD_SIZE + 1];
             
-        //     uint8_t rx_bytes;  
+            uint8_t rx_bytes;  
 
-        //     int* res;
+            int* res;
 
-        //     rx_bytes = nrf24_read (nrf, rx_buffer, RADIO_PAYLOAD_SIZE);
+            rx_bytes = nrf24_read (nrf, rx_buffer, RADIO_PAYLOAD_SIZE);
 
-        //     if (rx_bytes != 0)
-        //     {
-        //         rx_buffer[rx_bytes] = 0;
-        //         printf ("%s\n", rx_buffer);
-        //         res = StringToInt(rx_buffer, 2);
-        //         printf("= %d %d\n", res[0], res[1]);
-        //         pio_output_toggle (LED_INFO_PIO);
-        //         left_motor_control(res[0] * 10);
-        //         right_motor_control(res[1] * 10);
-        //     }
+            if (rx_bytes != 0)
+            {
+                rx_buffer[rx_bytes] = 0;
+                printf ("%s\n", rx_buffer);
+                res = StringToInt(rx_buffer, 2);
+                printf("= %d %d\n", res[0], res[1]);
+                // pio_output_toggle (LED_INFO_PIO);
+                left_motor_control(res[0] * 10);
+                right_motor_control(res[1] * 10);
+            }
 
-        //     char buffer[RADIO_PAYLOAD_SIZE + 1];  
-        // }
+            char buffer[RADIO_PAYLOAD_SIZE + 1];  
+        }
         
 
         //----------------------------------------------------------------------------------------
@@ -536,24 +536,24 @@ int main (void)
         }
 
 
-        // //----------------------------------------------------------------------------------------
-        // // check the radio channel
-        // //----------------------------------------------------------------------------------------
-        // if (ticks >= PACER_RATE / RADIO_CHANNEL_CHECK_FREQ) {
-        //     //
-        //     uint8_t sel_channel = 0;
+        //----------------------------------------------------------------------------------------
+        // check the radio channel
+        //----------------------------------------------------------------------------------------
+        if (ticks >= PACER_RATE / RADIO_CHANNEL_CHECK_FREQ) {
+            //
+            uint8_t sel_channel = 0;
 
-        //     // find the selected user chanel
-        //     sel_channel = read_radio_channel_select();
-        //     if (current_channel != sel_channel) {
-        //         current_channel = sel_channel; //----------------------------do later-----------------------
-        //         radio_change_channel(nrf, current_channel);
-        //     }
-        // }
+            // find the selected user chanel
+            sel_channel = read_radio_channel_select();
+            if (current_channel != sel_channel) {
+                current_channel = sel_channel; //----------------------------do later-----------------------
+                radio_change_channel(nrf, current_channel);
+            }
+        }
 
-        // //----------------------------------------------------------------------------------------
-        // // flash normal LED
-        // //----------------------------------------------------------------------------------------
+        //----------------------------------------------------------------------------------------
+        // flash normal LED
+        //----------------------------------------------------------------------------------------
         if ((!power_insuffisient_flag) && (!bumper_flag)) {
 
             LED_flash_ticks++;
@@ -571,69 +571,69 @@ int main (void)
 
 
 
-        // //----------------------------------------------------------------
-        // // check power state
-        // if (power_insuffisient_flag) {
-        //     return;
-        // }
+        //----------------------------------------------------------------
+        // check power state
+        if (power_insuffisient_flag) {
+            return;
+        }
 
-        // if (LED_tape_ticks >= (PACER_RATE / LED_TAPE_UPDATE_FREQ) / 2 ) {
+        if (LED_tape_ticks >= (PACER_RATE / LED_TAPE_UPDATE_FREQ) / 2 ) {
 
             
-        //     LED_tape_ticks = 0;
+            LED_tape_ticks = 0;
 
 
-        //     set_led_buffer(led_tape);
+            set_led_buffer(led_tape);
             
         // }
         }
 
 
 
-        // uint16_t data[1]; // moved
+        uint16_t data[1]; // moved
 
-        // checks there is sufficient battery voltage
-        // check_batt_voltage(dissable_high_power_draw, enable_high_power_draw, &adc, bumper_flag); 
-        // char rx_buffer[RADIO_PAYLOAD_SIZE + 1];
-        // char tx_buffer[RADIO_PAYLOAD_SIZE + 1];
-        // uint8_t rx_bytes;
+        checks there is sufficient battery voltage
+        check_batt_voltage(dissable_high_power_draw, enable_high_power_draw, &adc, bumper_flag); 
+        char rx_buffer[RADIO_PAYLOAD_SIZE + 1];
+        char tx_buffer[RADIO_PAYLOAD_SIZE + 1];
+        uint8_t rx_bytes;
 
 
 
         
 
-        // rx_bytes = nrf24_read (nrf, rx_buffer, RADIO_PAYLOAD_SIZE);
+        rx_bytes = nrf24_read (nrf, rx_buffer, RADIO_PAYLOAD_SIZE);
 
-        // if (rx_bytes != 0)
-        // {
-        //     rx_buffer[rx_bytes] = 0;
-        //     printf ("%s\n", rx_buffer);
-        //     res = StringToInt(rx_buffer, 2);
-        //     printf("= %d %d\n", res[0], res[1]);
-        //     // pio_output_toggle (LED_STATUS_PIO);
-        //     left_motor_control(res[0] * 10);
-        //     right_motor_control(res[1] * 10);
-        // }
+        if (rx_bytes != 0)
+        {
+            rx_buffer[rx_bytes] = 0;
+            printf ("%s\n", rx_buffer);
+            res = StringToInt(rx_buffer, 2);
+            printf("= %d %d\n", res[0], res[1]);
+            // pio_output_toggle (LED_STATUS_PIO);
+            left_motor_control(res[0] * 10);
+            right_motor_control(res[1] * 10);
+        }
 
 
-        // check_bumper_collision(&bumper_flag, tx_buffer, sizeof(tx_buffer));
+        check_bumper_collision(&bumper_flag, tx_buffer, sizeof(tx_buffer));
 
-        // radio_tx(nrf, tx_buffer);
+        radio_tx(nrf, tx_buffer);
 
         
 
 // LED_INFO_PIO, 1);
-//         }
-
-
-        // uint16_t data[1];
-        // adc_read(adc, data, sizeof (data));
-        // if (data[0] < V_CHECK_ADC_THRESHOLD){
-        //     pio_output_toggle (LED_ERROR_PIO);
-        // } else {
-        //     pio_output_high (LED_ERROR_PIO);
         // }
-        // // delay_ms(100);
+
+
+        uint16_t data[1];
+        adc_read(adc, data, sizeof (data));
+        if (data[0] < V_CHECK_ADC_THRESHOLD){
+            pio_output_toggle (LED_ERROR_PIO);
+        } else {
+            pio_output_high (LED_ERROR_PIO);
+        }
+        // delay_ms(100);
 
     }
 
