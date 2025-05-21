@@ -27,6 +27,10 @@
  *******************************************/
 /* PACER */ 
 #define PACER_HZ 20
+#define RADIO_SEND_HZ 10
+#define RADIO_RECV_HZ 10
+#define VOLTAGE_CHECK_HZ 10
+#define LED_TAPE_HZ 10
 
 /* VOLTAGE CHECK */ 
 #define V_CHECK_ADC_THRESHOLD 2465
@@ -36,7 +40,6 @@
 #define RADIO_PAYLOAD_SIZE 32
 
 /* ACCELEROMETER */ 
-#define ACCL_UPDATE_HZ 10
 #define MAX_ACC 255
 #define MAX_DUTY 100
 #define X_SCALER 1
@@ -319,6 +322,11 @@ int main(void)
 
     /* Initialise pacer */
     int ticks = 0;
+    int ticksRadioSend = 0;
+    int ticksRadioRecv = 0;
+    int ticksVoltageCheck = 0;
+    int ticksLEDTape = 0;
+
     int count = 0;
     pacer_init(PACER_HZ);
     
@@ -337,67 +345,83 @@ int main(void)
     {
         /* Timer */
         pacer_wait(); // Wait until next clock tick.
-        ticks++;
-        if (ticks < PACER_HZ / ACCL_UPDATE_HZ)
-            continue;
-        ticks = 0;
 
         /* Accelerometer & Radio Transmit Task */
-        printf ("Radio Channel: %d\n", radio_channel);
-        if (! adxl345_is_ready(adxl345)) {
-            count++;
-            printf ("Waiting for accelerometer to be ready... %d\n", count);
-        } else {
-            int16_t accel[3];
-            
-            if (adxl345_accel_read(adxl345, accel))  {
-                Motor duty = accl_calculate_duty_cyles(accel[0], accel[1]);
-                printf("x: %4d  y: %4d |  Duty L: %4d%%  Duty R: %4d%%\n", accel[0], accel[1], duty.left, duty.right);
-                snprintf(bufferTx, sizeof(bufferTx), "%4d %4d\n", duty.left, duty.right);
+        ticksRadioSend++;
+        if (ticksRadioSend < PACER_HZ / RADIO_SEND_HZ) {
+            ticksRadioSend = 0;
 
+            printf ("Radio Channel: %d\n", radio_channel);
+            if (! adxl345_is_ready(adxl345)) {
+                count++;
+                printf ("Waiting for accelerometer to be ready... %d\n", count);
             } else {
-                printf("ERROR: failed to read acceleration and transmit to radio\n");
+                int16_t accel[3];
+                
+                if (adxl345_accel_read(adxl345, accel))  {
+                    Motor duty = accl_calculate_duty_cyles(accel[0], accel[1]);
+                    printf("x: %4d  y: %4d |  Duty L: %4d%%  Duty R: %4d%%\n", accel[0], accel[1], duty.left, duty.right);
+                    snprintf(bufferTx, sizeof(bufferTx), "%4d %4d\n", duty.left, duty.right);
+
+                } else {
+                    printf("ERROR: failed to read acceleration and transmit to radio\n");
+                }
             }
+            nrf24_write(nrf, bufferTx, RADIO_PAYLOAD_SIZE);
         }
 
-        nrf24_write(nrf, bufferTx, RADIO_PAYLOAD_SIZE);
-
+        
         /* Radio Task Reciever & Buzzer Task*/
-        uint8_t bytes;
+        ticksRadioRecv++;
+        if (ticksRadioRecv < PACER_HZ / RADIO_RECV_HZ) {
+            ticksRadioRecv = 0;
 
-        bytes = nrf24_read (nrf, bufferRx, RADIO_PAYLOAD_SIZE);
-        if (bytes != 0)
-        {
-            bufferRx[bytes] = 0;
-            printf ("Recieved: %s\n", bufferRx);
-            pio_output_toggle (LED_STATUS_PIO);
-            if (strcmp((char*) bufferRx, "T\r\n") == 0)
+            uint8_t bytes;
+
+            bytes = nrf24_read (nrf, bufferRx, RADIO_PAYLOAD_SIZE);
+            if (bytes != 0)
             {
-                printf("Response: Bumper Hit!\n");
-                buzzer_play(pwm1);
+                bufferRx[bytes] = 0;
+                printf ("Recieved: %s\n", bufferRx);
+                pio_output_toggle (LED_STATUS_PIO);
+                if (strcmp((char*) bufferRx, "T\r\n") == 0)
+                {
+                    printf("Response: Bumper Hit!\n");
+                    buzzer_play(pwm1);
+                }
             }
         }
 
         /* Voltage Check Task */
-        uint16_t data[1];
-        adc_read(adc, data, sizeof (data));
-        if (data[0] < V_CHECK_ADC_THRESHOLD){
-            pio_output_high(LED_STATUS_PIO);
-            pio_output_toggle (LED_ERROR_PIO);
-            lowPowerMode = true;
-        } else {
-            pio_output_toggle(LED_STATUS_PIO);
-            pio_output_high (LED_ERROR_PIO);
-            lowPowerMode = false;
+        ticksVoltageCheck++;
+        if (ticksVoltageCheck < PACER_HZ / VOLTAGE_CHECK_HZ) {
+            ticksVoltageCheck = 0;
+            uint16_t data[1];
+            adc_read(adc, data, sizeof (data));
+            if (data[0] < V_CHECK_ADC_THRESHOLD){
+                pio_output_high(LED_STATUS_PIO);
+                pio_output_toggle (LED_ERROR_PIO);
+                lowPowerMode = true;
+            } else {
+                pio_output_toggle(LED_STATUS_PIO);
+                pio_output_high (LED_ERROR_PIO);
+                lowPowerMode = false;
+            }
         }
 
         /* LED Task*/
 
-        if (lowPowerMode){
-            ledbuffer_clear(leds);
-            ledbuffer_write(leds);
-        } else {
-            enable_LED_tape(leds);
+        ticksLEDTape++;
+        if (ticksLEDTape < PACER_HZ / LED_TAPE_HZ) {
+            ticksLEDTape = 0;
+
+            if (lowPowerMode){
+                ledbuffer_clear(leds);
+                ledbuffer_write(leds);
+            } else {
+                enable_LED_tape(leds);
+            }
+
         }
   
 
