@@ -45,10 +45,13 @@
 //void init_board():
     
 #define DELAY_MS 10
-// #define RADIO_CHANNEL_1 1
-// #define RADIO_CHANNEL_2 2
-// #define RADIO_CHANNEL_3 3
-// #define RADIO_CHANNEL_4 4
+
+// optional radio channel
+#define NRF24_RADIO_CHANNEL_0 1
+#define NRF24_RADIO_CHANNEL_1 1
+#define NRF24_RADIO_CHANNEL_2 2
+#define NRF24_RADIO_CHANNEL_3 3
+#define NRF24_RADIO_CHANNEL_4 4
 //delete later
 // #define RADIO_ADDRESS 0x0123456889LL//0x0123456789LL//0x0123456889LL
 
@@ -93,7 +96,7 @@ static int radio_message_tx_avaliable = 0;
 
 //old radio channel flag
 // static uint8_t current_channel = RADIO_CHANNEL_0;
-static uint8_t radio_channel = 6;
+static uint8_t radio_channel_sel = 4;
 
 // sleep flag
 static bool sleep_flag = 0;
@@ -180,7 +183,7 @@ void enable_high_power_draw(void){
         };
     nrf24_cfg_t nrf24_cfg =
         {
-            .channel = radio_channel,
+            .channel = radio_channel_sel,
             .address = RADIO_ADDRESS,
             .payload_size = RADIO_PAYLOAD_SIZE,
             .ce_pio = RADIO_CE_PIO,
@@ -386,7 +389,7 @@ void initialise_racer(adc_cfg_t *adc_cfg, adc_t *adc)
 
     //set radio channel select switches to input
     pio_config_set (RADIO_CHANNEL_SWITCH_1, PIO_PULLUP);
-    pio_config_set (RADIO_CHANNEL_SWITCH_1, PIO_PULLUP);
+    pio_config_set (RADIO_CHANNEL_SWITCH_2, PIO_PULLUP);
 
     // Configure sleep button PIO as input with pullup. 
     pio_config_set (BUTTON_PIO, PIO_PULLUP);
@@ -407,6 +410,38 @@ void initialise_racer(adc_cfg_t *adc_cfg, adc_t *adc)
 
 
 
+void get_radio_channel(uint8_t *nrf24_radio_channel) {
+    // int radio_channel;
+    uint8_t test_radio_channel = 0;
+    
+    if (pio_input_get(RADIO_CHANNEL_1)) {
+        //test_radio_channel = 1;
+        test_radio_channel = test_radio_channel + 2;
+        // *nrf24_radio_channel = 5;
+    } 
+    
+    if (pio_input_get(RADIO_CHANNEL_2)) {
+        // test_radio_channel = 2;
+        test_radio_channel = test_radio_channel + 1;
+        // *nrf24_radio_channel = 3;
+    }
+
+    if (test_radio_channel == 0) {
+        test_radio_channel = NRF24_RADIO_CHANNEL_1;
+    } else if (test_radio_channel == 1) {
+        test_radio_channel = NRF24_RADIO_CHANNEL_2;
+    } else if (test_radio_channel == 2) {
+        test_radio_channel = NRF24_RADIO_CHANNEL_3;
+    } else if (test_radio_channel == 3) {
+        test_radio_channel = NRF24_RADIO_CHANNEL_4;
+    } else {
+        test_radio_channel = NRF24_RADIO_CHANNEL_0;
+    }
+    //
+    
+    *nrf24_radio_channel = test_radio_channel;
+    
+}
 
 
 
@@ -414,10 +449,10 @@ void initialise_racer(adc_cfg_t *adc_cfg, adc_t *adc)
 
 
 //--------------------------------------------------------------------------------do later-------------------------------------
-int get_radio_channel(void) {
-    pio_config_set(RADIO_CE_PIO, PIO_OUTPUT_HIGH);
-    return 1;
-}
+// int get_radio_channel(void) {
+//     pio_config_set(RADIO_CE_PIO, PIO_OUTPUT_HIGH);
+//     return 1;
+// }
 
 
 
@@ -456,8 +491,17 @@ main (void)
     //----------------------------------------------------------------------------------------
     // initialize radio
     //----------------------------------------------------------------------------------------
+    initialise_racer(&adc_cfg, &adc); 
 
-    radio_channel = read_radio_channel_select();
+    pio_config_set (RADIO_CHANNEL_1, PIO_INPUT);
+    pio_config_set (RADIO_CHANNEL_2, PIO_INPUT);
+    pio_config_set (RADIO_CHANNEL_3, PIO_INPUT);
+    pio_config_set (RADIO_CHANNEL_4, PIO_INPUT);
+
+    delay_ms(10);
+    get_radio_channel(&radio_channel_sel);
+    // radio_channel_sel = 6;
+    // radio_channel_sel = get_radio_channel(&radio_channel_sel);
     spi_cfg_t spi_cfg =
         {
             .channel = 0,
@@ -469,7 +513,7 @@ main (void)
         };
     nrf24_cfg_t nrf24_cfg =
         {
-            .channel = radio_channel,
+            .channel = radio_channel_sel,
             .address = RADIO_ADDRESS,
             .payload_size = RADIO_PAYLOAD_SIZE,
             .ce_pio = RADIO_CE_PIO,
@@ -493,7 +537,6 @@ main (void)
 
     // int* res;
 
-    initialise_racer(&adc_cfg, &adc); 
 
     static uint ticks = 0;
     static uint bumper_ticks = 0;
@@ -514,7 +557,8 @@ main (void)
     // pacer_init(PACER_RATE);
 
     while (1)
-    {
+    {   
+        printf("%d", radio_channel_sel);
         cpu_wfi ();
         if (!sleep_flag) {
             // update tick counter

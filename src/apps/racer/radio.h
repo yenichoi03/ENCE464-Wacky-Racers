@@ -23,11 +23,7 @@
 // void receive_radio(void);
 
 
-#define RADIO_CHANNEL_0 4
-#define RADIO_CHANNEL_1 1
-#define RADIO_CHANNEL_2 5
-#define RADIO_CHANNEL_3 6
-#define RADIO_CHANNEL_4 4
+
 
 // typedef enum channel {
 //     channel_0 = RADIO_CHANNEL_0,
