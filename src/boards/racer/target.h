@@ -40,6 +40,7 @@
 #define UBS_DETECT PB5_PIO
 #define V_CHECK PA18_PIO
 #define BUMPER_PIO PA20_PIO
+#define MFET_PIO PB1_PIO
 
 /* Button  */
 #define BUTTON_PIO PA2_PIO

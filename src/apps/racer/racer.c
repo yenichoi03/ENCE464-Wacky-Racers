@@ -383,6 +383,10 @@ void initialise_racer(adc_cfg_t *adc_cfg, adc_t *adc)
     pio_config_set (LED_STATUS_PIO, PIO_OUTPUT_HIGH);
     pio_config_set (LED_INFO_PIO, PIO_OUTPUT_HIGH);
     pio_config_set (LED_ERROR_PIO, PIO_OUTPUT_HIGH);
+    
+    pio_config_set (MFET_PIO, PIO_OUTPUT_LOW);
+
+    pio_config_set(PB1_PIO, PIO_PULLUP);
 
     set_H_bridge_enable(ENABLE);
     pio_config_set (RADIO_POWER_ENABLE_PIO, PIO_OUTPUT_HIGH);
@@ -551,6 +555,10 @@ main (void)
     static uint radio_tx_ticks = 0;
     static uint radio_rx_ticks = 0;
     static uint motor_update_ticks = 0;
+
+    static uint MFET_ticks = 0;
+    static uint MFET_FLAG = 0;
+    static int MFET_period = 5; 
     
 
     static uint transmit_count = 0;
@@ -676,12 +684,40 @@ main (void)
             //         // pio_config_set (LED_ERROR_PIO, PIO_OUTPUT_HIGH);
             //     }
             // }
+
+
+
+            MFET_ticks++;
+            if (MFET_ticks >= (SYSCLOCK_HZ * MFET_period) / 2 ) {
+
+                if (!power_insuffisient_flag) {
+                    if (MFET_FLAG == 1) {
+                        MFET_FLAG = 0;
+                        pio_config_set (MFET_PIO, PIO_OUTPUT_LOW);
+                    } else {
+                        MFET_FLAG = 1;
+                        pio_config_set (MFET_PIO, PIO_OUTPUT_HIGH);
+                    }
+                } else {
+
+                }
+                MFET_ticks = 0;
+
+                MFET_ticks = 0;
+            }
+
+
+
+
             //----------------------------------------------------------------------------------------------------------------------
             //----------------------------------------------------------------------------------------------------------------------
             // Functions that require sufficient power
             //----------------------------------------------------------------------------------------------------------------------
             //----------------------------------------------------------------------------------------------------------------------
             if (!power_insuffisient_flag) {
+
+
+                
                 
             
                 //----------------------------------------------------------------------------------------
@@ -840,7 +876,7 @@ main (void)
                         }
 
                     } else {
-                        transmit_count = 0;
+                        // transmit_count = 0;
                         request_bumper_state = 0;
                         nrf24_listen(nrf);
                         radio_listning = true;
