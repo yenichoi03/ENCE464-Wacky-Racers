@@ -26,11 +26,11 @@
  *      Constants & Structures
  *******************************************/
 /* PACER */ 
-#define PACER_HZ 20
-#define RADIO_SEND_HZ 10
-#define RADIO_RECV_HZ 10
-#define VOLTAGE_CHECK_HZ 10
-#define LED_TAPE_HZ 10
+#define PACER_HZ SYSCLOCK_HZ
+#define RADIO_SEND_HZ 150       // 6.67
+#define RADIO_RECV_HZ 50        // 20
+#define VOLTAGE_CHECK_HZ 10     // 100
+#define LED_TAPE_HZ 10          // 100
 
 /* VOLTAGE CHECK */ 
 #define V_CHECK_ADC_THRESHOLD 2400
@@ -38,6 +38,7 @@
 /* RADIO */
 #define RADIO_ADDRESS 0x0123456889LL
 #define RADIO_PAYLOAD_SIZE 32
+#define IDENTIFIER_KEY 2864
 
 /* ACCELEROMETER */ 
 #define MAX_ACC 255
@@ -325,7 +326,7 @@ int main(void)
 
         /* Accelerometer & Radio Transmit Task */
         ticksRadioSend++;
-        if (ticksRadioSend < PACER_HZ / RADIO_SEND_HZ) {
+        if (ticksRadioSend >= PACER_HZ / RADIO_SEND_HZ) {
             ticksRadioSend = 0;
 
             printf ("Radio Channel: %d\n", radio_channel);
@@ -338,8 +339,7 @@ int main(void)
                 if (adxl345_accel_read(adxl345, accel))  {
                     Motor duty = accl_calculate_duty_cyles(accel[0], accel[1]);
                     printf("x: %4d  y: %4d |  Duty L: %4d%%  Duty R: %4d%%\n", accel[0], accel[1], duty.left, duty.right);
-                    snprintf(bufferTx, sizeof(bufferTx), "%4d %4d\n", duty.left, duty.right);
-
+                    snprintf(bufferTx, sizeof(bufferTx), "%d %4d %4d\n", IDENTIFIER_KEY, duty.left, duty.right);
                 } else {
                     printf("ERROR: failed to read acceleration and transmit to radio\n");
                 }
@@ -350,10 +350,11 @@ int main(void)
         
         /* Radio Task Reciever & Buzzer Task*/
         ticksRadioRecv++;
-        if (ticksRadioRecv < PACER_HZ / RADIO_RECV_HZ) {
+        if (ticksRadioRecv >= PACER_HZ / RADIO_RECV_HZ) {
             ticksRadioRecv = 0;
 
             uint8_t bytes;
+            printf ("Recieved None.\n");
 
             bytes = nrf24_read (nrf, bufferRx, RADIO_PAYLOAD_SIZE);
             if (bytes != 0)
@@ -370,10 +371,11 @@ int main(void)
         } else {
             printf("Recieved None.\n");
         }
+        
 
         /* Voltage Check Task */
         ticksVoltageCheck++;
-        if (ticksVoltageCheck < PACER_HZ / VOLTAGE_CHECK_HZ) {
+        if (ticksVoltageCheck >= PACER_HZ / VOLTAGE_CHECK_HZ) {
             ticksVoltageCheck = 0;
             uint16_t data[1];
             adc_read(adc, data, sizeof (data));
@@ -392,7 +394,7 @@ int main(void)
         /* LED Task*/
 
         ticksLEDTape++;
-        if (ticksLEDTape < PACER_HZ / LED_TAPE_HZ) {
+        if (ticksLEDTape >= PACER_HZ / LED_TAPE_HZ) {
             ticksLEDTape = 0;
 
             if (lowPowerMode){
