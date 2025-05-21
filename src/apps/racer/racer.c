@@ -45,17 +45,19 @@
 //void init_board():
     
 #define DELAY_MS 10
-#define RADIO_CHANNEL_1 1
-#define RADIO_CHANNEL_2 2
-#define RADIO_CHANNEL_3 3
-#define RADIO_CHANNEL_4 4
+// #define RADIO_CHANNEL_1 1
+// #define RADIO_CHANNEL_2 2
+// #define RADIO_CHANNEL_3 3
+// #define RADIO_CHANNEL_4 4
 //delete later
 // #define RADIO_ADDRESS 0x0123456889LL//0x0123456789LL//0x0123456889LL
 
 
 // remove later
-#define RADIO_CHANNEL 6
-#define RADIO_ADDRESS 0x0123456789LL
+// #define RADIO_CHANNEL 1
+#define RADIO_ADDRESS 0x0123456889LL
+#define RADIO_CHANNEL 4
+// #define RADIO_ADDRESS 0x0123456789LL
 #define IDENTIFIER_KEY 2864 // if first int measured is not this ignore message
 
 // #define RADIO_CHANNEL 5
@@ -84,12 +86,14 @@ static int previous_power_state = 1;
 
 // bumper sensor flag
 static int bumper_flag = 0;
+static bool sent_bumper_hit = false;
 
 // radio transmit ready flag
 static int radio_message_tx_avaliable = 0;
 
 //old radio channel flag
-static uint8_t current_channel = RADIO_CHANNEL_0;
+// static uint8_t current_channel = RADIO_CHANNEL_0;
+static uint8_t radio_channel = 6;
 
 // sleep flag
 static bool sleep_flag = 0;
@@ -137,6 +141,15 @@ void dissable_high_power_draw(void){
     pio_config_set (RADIO_POWER_ENABLE_PIO, PIO_OUTPUT_LOW);
 
     clear_led_buff(led_tape);
+    delay_ms(10);
+    clear_led_buff(led_tape);
+
+    set_all_LED(0);
+
+    //power down radio
+    nrf24_power_down (nrf);
+    radio_listning = 0;
+
 
     // disable the dasterdly
     //pio_config_set(LED_INFO_PIO, PIO_OUTPUT_HIGH);
@@ -154,30 +167,7 @@ void enable_high_power_draw(void){
 
     //dissable the radio power
     pio_config_set (RADIO_POWER_ENABLE_PIO, PIO_OUTPUT_HIGH);
-
-}
-void sleep_mode_enable(void) {
-
-    //dissable all high power devices
-    dissable_high_power_draw();
-    pio_config_set (LED_ERROR_PIO, PIO_OUTPUT_LOW);
-
-    //set all the leds to be off
-    set_all_LED(0);
-
-    // clear the LED buffer
-    clear_led_buff(led_tape);
-
-
-}
-
-void sleep_mode_disable(void) {
-
-    //enable all high power devices
-    enable_high_power_draw();
-    //pio_config_set (LED_INFO_PIO, PIO_OUTPUT_LOW);
-
-    set_all_LED(0);
+    
 
     spi_cfg_t spi_cfg =
         {
@@ -190,7 +180,7 @@ void sleep_mode_disable(void) {
         };
     nrf24_cfg_t nrf24_cfg =
         {
-            .channel = RADIO_CHANNEL,
+            .channel = radio_channel,
             .address = RADIO_ADDRESS,
             .payload_size = RADIO_PAYLOAD_SIZE,
             .ce_pio = RADIO_CE_PIO,
@@ -204,9 +194,45 @@ void sleep_mode_disable(void) {
     delay_ms(10);
 
     nrf = nrf24_init (&nrf24_cfg);
-    if (! nrf) {
-        panic (LED_ERROR_PIO, 2);
+        if (! nrf) {
+
+        pio_config_set(RADIO_POWER_ENABLE_PIO, PIO_OUTPUT_HIGH);
+        delay_ms(10);
+
+        nrf = nrf24_init (&nrf24_cfg);
     }
+
+
+}
+void sleep_mode_enable(void) {
+
+    //dissable all high power devices
+    dissable_high_power_draw();
+    pio_config_set (LED_ERROR_PIO, PIO_OUTPUT_LOW);
+
+    //set all the leds to be off
+    set_all_LED(0);
+
+    // clear the LED buffer
+    clear_led_buff(led_tape);
+    delay_ms(10);
+    set_all_LED(0);
+
+    clear_led_buff(led_tape);
+
+
+}
+
+void sleep_mode_disable(void) {
+
+    //enable all high power devices
+    enable_high_power_draw();
+    //pio_config_set (LED_INFO_PIO, PIO_OUTPUT_LOW);
+
+    set_all_LED(0);
+
+    
+    
 }
 
 
@@ -431,6 +457,7 @@ main (void)
     // initialize radio
     //----------------------------------------------------------------------------------------
 
+    radio_channel = read_radio_channel_select();
     spi_cfg_t spi_cfg =
         {
             .channel = 0,
@@ -442,7 +469,7 @@ main (void)
         };
     nrf24_cfg_t nrf24_cfg =
         {
-            .channel = RADIO_CHANNEL,
+            .channel = radio_channel,
             .address = RADIO_ADDRESS,
             .payload_size = RADIO_PAYLOAD_SIZE,
             .ce_pio = RADIO_CE_PIO,
@@ -618,13 +645,16 @@ main (void)
                 //----------------------------------------------------------------------------------------
                 LED_tape_ticks++;
                 if (LED_tape_ticks >= (SYSCLOCK_HZ / LED_TAPE_UPDATE_FREQ) / 2 ) {
+                    if (!power_insuffisient_flag) {
+                        LED_tape_ticks = 0;
 
-                    LED_tape_ticks = 0;
-
-                    if (!bumper_flag) {
-                        set_led_buffer_normal(led_tape);
+                        if (!bumper_flag) {
+                            set_led_buffer_normal(led_tape);
+                        } else {
+                            set_led_buffer_warning(led_tape);
+                        } 
                     } else {
-                        set_led_buffer_warning(led_tape);
+                        clear_led_buff(led_tape);
                     }
                     
                     
@@ -669,8 +699,8 @@ main (void)
 
                                 StringToInt(buffer, result_int, 5);
                                 if (result_int[0] == IDENTIFIER_KEY) {
-                                    left_motor_speed = result_int[1];
-                                    right_motor_speed = result_int[2];
+                                    left_motor_speed = (result_int[1] * 10);
+                                    right_motor_speed = (result_int[2] * 10);
                                     if (result_int[3] == 1) {
                                         request_bumper_state = 1;
                                     } else {
@@ -693,7 +723,7 @@ main (void)
                             }
                         }
 
-                        if (!radio_listning)
+                        else
                         {
                             if (!nrf24_listen (nrf)) {
                                 // panic (LED_ERROR_PIO, 6);
@@ -733,11 +763,12 @@ main (void)
 
                     char tx_buffer[RADIO_PAYLOAD_SIZE];
 
-                    if (transmit_count < 3) {
-                        transmit_count++; 
+                    // if (transmit_count < 3) {
+                    //     transmit_count++; 
 
 
-                        if (request_bumper_state){    
+                        if (bumper_flag && !sent_bumper_hit){    
+                            sent_bumper_hit = true;
                             if (radio_listning)
                             {
                                 nrf24_power_down (nrf);
@@ -760,14 +791,19 @@ main (void)
                                 printf ("TX: %s\n", tx_buffer);
                             }
                         }
+                        if(!bumper_flag){
+                            sent_bumper_hit = false;
+                        }
 
                     } else {
                         transmit_count = 0;
                         request_bumper_state = 0;
+                        nrf24_listen(nrf);
+                        radio_listning = true;
                     }
                     
 
-                }
+                // }
                     
 
 
