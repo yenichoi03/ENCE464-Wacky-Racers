@@ -27,7 +27,7 @@
  *******************************************/
 /* PACER */ 
 #define PACER_HZ SYSCLOCK_HZ
-#define RADIO_SEND_HZ 150       // 6.67
+#define RADIO_SEND_HZ 10       // 6.67
 #define RADIO_RECV_HZ 50        // 20
 #define VOLTAGE_CHECK_HZ 10     // 100
 #define LED_TAPE_HZ 10          // 100
@@ -345,6 +345,8 @@ int main(void)
                 }
             }
             nrf24_write(nrf, bufferTx, RADIO_PAYLOAD_SIZE);
+            delay_ms(10);
+            nrf24_listen(nrf);
         }
 
         
@@ -354,7 +356,7 @@ int main(void)
             ticksRadioRecv = 0;
 
             uint8_t bytes;
-            printf ("Recieved None.\n");
+            // printf ("Recieved None.\n");
 
             bytes = nrf24_read (nrf, bufferRx, RADIO_PAYLOAD_SIZE);
             if (bytes != 0)
@@ -369,7 +371,7 @@ int main(void)
                 }
             }
         } else {
-            printf("Recieved None.\n");
+            // printf("Recieved None.\n");
         }
         
 
