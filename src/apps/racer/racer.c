@@ -50,8 +50,8 @@
 #define NRF24_RADIO_CHANNEL_0 1
 #define NRF24_RADIO_CHANNEL_1 1
 #define NRF24_RADIO_CHANNEL_2 2
-#define NRF24_RADIO_CHANNEL_3 3
-#define NRF24_RADIO_CHANNEL_4 4
+#define NRF24_RADIO_CHANNEL_3 30
+#define NRF24_RADIO_CHANNEL_4 70
 //delete later
 // #define RADIO_ADDRESS 0x0123456889LL//0x0123456789LL//0x0123456889LL
 
@@ -558,7 +558,7 @@ main (void)
 
     while (1)
     {   
-        printf("%d", radio_channel_sel);
+        // printf("%d", radio_channel_sel);
         cpu_wfi ();
         if (!sleep_flag) {
             // update tick counter
@@ -743,8 +743,8 @@ main (void)
 
                                 StringToInt(buffer, result_int, 5);
                                 if (result_int[0] == IDENTIFIER_KEY) {
-                                    left_motor_speed = (result_int[1] * 10);
-                                    right_motor_speed = (result_int[2] * 10);
+                                    left_motor_speed = ((result_int[1] * 20) / 3);
+                                    right_motor_speed = ((result_int[2] * 20) / 3);
                                     if (result_int[3] == 1) {
                                         request_bumper_state = 1;
                                     } else {

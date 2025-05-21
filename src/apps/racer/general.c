@@ -83,7 +83,7 @@ void check_batt_voltage(void (*lv_handle_func)(void), void (*hv_handle_func)(voi
         *power_insuffisient_flag = 1;
         printf("LOW POWER %d", *power_insuffisient_flag);
         delay_ms(5);
-        // lv_handle_func();
+        lv_handle_func();
         if (*previous_power_state == 1) {
             *previous_power_state = 0;
             lv_handle_func();
