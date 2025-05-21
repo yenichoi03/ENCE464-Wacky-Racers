@@ -35,6 +35,7 @@
 // #define RADIO_ADDRESS 0x0123456789LL
 #define RADIO_ADDRESS 0x0123456889LL
 #define RADIO_PAYLOAD_SIZE 32
+#define IDENTIFIER_KEY 2864
 
 /* ACCELEROMETER */ 
 #define ACCL_UPDATE_HZ 10
@@ -333,7 +334,7 @@ int main(void)
             if (adxl345_accel_read(adxl345, accel))  {
                 Motor duty = accl_calculate_duty_cyles(accel[0], accel[1]);
                 // printf("x: %4d  y: %4d |  Duty L: %4d%%  Duty R: %4d%%\n", accel[0], accel[1], duty.left, duty.right);
-                snprintf(bufferTx, sizeof(bufferTx), "%4d %4d\n", duty.left, duty.right);
+                snprintf(bufferTx, sizeof(bufferTx), "%d %4d %4d\n", IDENTIFIER_KEY, duty.left, duty.right);
 
             } else {
                 printf("ERROR: failed to read acceleration and transmit to radio\n");
