@@ -168,7 +168,7 @@ int get_radio_channel(void) {
         radio_channel = 4;
     } 
     else {
-        radio_channel = 0;
+        radio_channel = 5;
     }
     
     return radio_channel;
@@ -236,7 +236,7 @@ void initialiseHat(void) {
     pio_config_set (RADIO_CHANNEL_1, PIO_INPUT);
     pio_config_set (RADIO_CHANNEL_2, PIO_INPUT);
     pio_config_set (RADIO_CHANNEL_3, PIO_INPUT);
-    pio_config_set (RADIO_CHANNEL_1, PIO_INPUT);
+    pio_config_set (RADIO_CHANNEL_4, PIO_INPUT);
 }
 
 
@@ -308,8 +308,8 @@ int main(void)
     int count = 0;
     pacer_init(PACER_HZ);
     
-    char bufferRx[RADIO_PAYLOAD_SIZE + 1];
-    char bufferTx[RADIO_PAYLOAD_SIZE + 1];
+    // char bufferRx[RADIO_PAYLOAD_SIZE + 1];
+    // char bufferTx[RADIO_PAYLOAD_SIZE + 1];
 
     /* Initialise LED Tape*/
     ledbuffer_t *leds = ledbuffer_init (LEDTAPE_PIO, NUM_LEDS);
@@ -321,6 +321,9 @@ int main(void)
     /* MAIN LOOP*/
     while(1)
     {
+        char bufferRx[RADIO_PAYLOAD_SIZE + 1];
+        char bufferTx[RADIO_PAYLOAD_SIZE + 1];
+
         /* Timer */
         pacer_wait(); // Wait until next clock tick.
 
@@ -329,7 +332,7 @@ int main(void)
         if (ticksRadioSend >= PACER_HZ / RADIO_SEND_HZ) {
             ticksRadioSend = 0;
 
-            printf ("Radio Channel: %d\n", radio_channel);
+            // printf ("Radio Channel: %d\n", radio_channel);
             if (! adxl345_is_ready(adxl345)) {
                 count++;
                 printf ("Waiting for accelerometer to be ready... %d\n", count);
@@ -338,7 +341,7 @@ int main(void)
                 
                 if (adxl345_accel_read(adxl345, accel))  {
                     Motor duty = accl_calculate_duty_cyles(accel[0], accel[1]);
-                    printf("x: %4d  y: %4d |  Duty L: %4d%%  Duty R: %4d%%\n", accel[0], accel[1], duty.left, duty.right);
+                    // printf("x: %4d  y: %4d |  Duty L: %4d%%  Duty R: %4d%%\n", accel[0], accel[1], duty.left, duty.right);
                     snprintf(bufferTx, sizeof(bufferTx), "%d %4d %4d\n", IDENTIFIER_KEY, duty.left, duty.right);
                 } else {
                     printf("ERROR: failed to read acceleration and transmit to radio\n");
@@ -356,22 +359,24 @@ int main(void)
             ticksRadioRecv = 0;
 
             uint8_t bytes;
-            // printf ("Recieved None.\n");
 
             bytes = nrf24_read (nrf, bufferRx, RADIO_PAYLOAD_SIZE);
             if (bytes != 0)
-            {
+            {  
+                pacer_wait();
                 bufferRx[bytes] = 0;
                 printf ("Recieved: %s\n", bufferRx);
-                pio_output_toggle (LED_STATUS_PIO);
-                if (strcmp((char*) bufferRx, "T\r\n") == 0)
-                {
+        
+                // printf("Response: Bumper Hit!\n");
+                // buzzer_play(pwm1);
+
+                printf("%s\n", (char*) bufferRx);
+
+                if (strcmp((char*) bufferRx, "T\r\n") == 0) {
                     printf("Response: Bumper Hit!\n");
                     buzzer_play(pwm1);
-                }
+                } 
             }
-        } else {
-            // printf("Recieved None.\n");
         }
         
 
@@ -381,7 +386,7 @@ int main(void)
             ticksVoltageCheck = 0;
             uint16_t data[1];
             adc_read(adc, data, sizeof (data));
-            printf("ADC: %d\n", data[0]);
+            // printf("ADC: %d\n", data[0]);
             if (data[0] < V_CHECK_ADC_THRESHOLD){
                 pio_output_high(LED_STATUS_PIO);
                 pio_output_toggle (LED_ERROR_PIO);
