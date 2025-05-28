@@ -39,7 +39,8 @@
 #define PACER_RATE 400
 
 // sleep period for bumper hit
-#define SLEEP_PERIOD 5
+#define SLEEP_PERIOD 10
+#define SLEEP_WAIT_PERIOD 1
 
 
 //void init_board():
@@ -47,10 +48,10 @@
 #define DELAY_MS 10
 
 // optional radio channel
-#define NRF24_RADIO_CHANNEL_0 1
-#define NRF24_RADIO_CHANNEL_1 1
-#define NRF24_RADIO_CHANNEL_2 2
-#define NRF24_RADIO_CHANNEL_3 30
+#define NRF24_RADIO_CHANNEL_0 90
+#define NRF24_RADIO_CHANNEL_1 5
+#define NRF24_RADIO_CHANNEL_2 18
+#define NRF24_RADIO_CHANNEL_3 49
 #define NRF24_RADIO_CHANNEL_4 70
 //delete later
 // #define RADIO_ADDRESS 0x0123456889LL//0x0123456789LL//0x0123456889LL
@@ -58,8 +59,8 @@
 
 // remove later
 // #define RADIO_CHANNEL 1
-#define RADIO_ADDRESS 0x0123456889LL
-#define RADIO_CHANNEL 4
+#define RADIO_ADDRESS 0x0149726682LL
+// #define RADIO_CHANNEL 4
 // #define RADIO_ADDRESS 0x0123456789LL
 #define IDENTIFIER_KEY 2864 // if first int measured is not this ignore message
 
@@ -89,6 +90,7 @@ static int previous_power_state = 1;
 
 // bumper sensor flag
 static int bumper_flag = 0;
+static int bumper_wait_flag = 0;
 static bool sent_bumper_hit = false;
 
 // radio transmit ready flag
@@ -254,12 +256,12 @@ void sleep_mode_disable(void) {
 #define LED_FREQ 5
 
 //Radio frequencies
-#define RADIO_RECEVE_FREQ 200
+#define RADIO_RECEVE_FREQ 250
 #define RADIO_TRANSMIT_FREQ 30
 #define RADIO_CHANNEL_CHECK_FREQ 2
 
 //peripheral frequencies
-#define MOTOR_SET_FREQ 50
+#define MOTOR_SET_FREQ 70
 #define BUMPER_CHECK_FREQ 10  
 #define BATT_VOLTAGE_CHECK_FREQ 10
 #define LED_TAPE_UPDATE_FREQ 10//30
@@ -550,6 +552,7 @@ main (void)
     static uint LED_tape_ticks = 0;
     static uint batt_tick = 0;
     static uint bumper_pause_count = 0;
+    static uint bumper_wait_count = 0;
 
     static uint power_sleep_count = 0;
     static uint radio_tx_ticks = 0;
@@ -622,8 +625,10 @@ main (void)
 
             if (bumper_ticks >= SYSCLOCK_HZ/ BUMPER_CHECK_FREQ) {
                 bumper_ticks = 0;
-                
-                check_bumper_collision(&bumper_flag);//, tx_buffer, sizeof(tx_buffer));
+                if (!bumper_wait_flag){
+                    check_bumper_collision(&bumper_flag);//, tx_buffer, sizeof(tx_buffer));
+
+                }
             }
 
 
@@ -636,8 +641,22 @@ main (void)
                     bumper_pause_count = 0;
                     bumper_flag = 0;
                     set_all_LED(0);
+                    bumper_wait_flag = 1;
+                    pio_output_low(LED_INFO_PIO);
+
                 }
                 bumper_pause_count++;
+            }
+
+            if (bumper_wait_flag) {
+                bumper_wait_count++;
+                if (bumper_wait_count >= (SLEEP_WAIT_PERIOD * SYSCLOCK_HZ)) {
+                    bumper_wait_count = 0;
+                    bumper_wait_flag = 0;
+                    pio_output_high(LED_INFO_PIO);
+
+
+                }
             }
 
             //----------------------------------------------------------------------------------------

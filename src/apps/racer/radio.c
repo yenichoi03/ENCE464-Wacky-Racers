@@ -27,7 +27,7 @@
 #define DELAY_MS 10
 
 //delete later
-#define RADIO_ADDRESS 0x0123456889LL
+// #define RADIO_ADDRESS 0x0123456889LL
 
 
 // #define RADIO_CHANNEL 5
